@@ -2,14 +2,14 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VoxCFO — Gestão Financeira por Voz",
+  title: "GestorVoz — Fale. O caixa obedece.",
   description:
-    "Aplicativo financeiro e operacional ultra-rápido para empresários ocupados com comando de voz inteligente.",
+    "Gestão financeira e operacional por voz criada para empresários que não têm tempo para planilhas.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "VoxCFO",
+    title: "GestorVoz",
   },
 };
 

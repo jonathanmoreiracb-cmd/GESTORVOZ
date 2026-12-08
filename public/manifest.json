@@ -1,6 +1,6 @@
 {
-  "name": "VoxCFO — Gestão Financeira por Voz",
-  "short_name": "VoxCFO",
+  "name": "GestorVoz — Gestão Financeira por Voz",
+  "short_name": "GestorVoz",
   "description": "Gestão financeira e operacional ultra-rápida controlada por comando de voz inteligente.",
   "start_url": "/",
   "display": "standalone",

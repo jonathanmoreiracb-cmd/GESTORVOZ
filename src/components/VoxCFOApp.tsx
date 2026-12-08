@@ -29,6 +29,7 @@ import { VoiceConfirmDrawer } from "@/components/VoiceConfirmDrawer";
 import { ConsultaCaixaCard } from "@/components/ConsultaCaixaCard";
 import { ManualEntryModal } from "@/components/ManualEntryModal";
 import { AuthModal } from "@/components/AuthModal";
+import { LandingAuthScreen } from "@/components/LandingAuthScreen";
 
 export function VoxCFOApp() {
   const store = useFinanceStore();
@@ -36,6 +37,7 @@ export function VoxCFOApp() {
   const [abaAtiva, setAbaAtiva] = useState<AbaAtiva>("dashboard");
   const [darkMode, setDarkMode] = useState(false);
   const [processandoVoz, setProcessandoVoz] = useState(false);
+  const [modoDemoAtivo, setModoDemoAtivo] = useState(false);
 
   // Estado do Drawer de Confirmação Rápida
   const [drawerAberto, setDrawerAberto] = useState(false);
@@ -219,6 +221,40 @@ export function VoxCFOApp() {
 
   const pendenciasAbertas = store.demandas.filter((d) => !d.concluida).length;
 
+  // Enquanto verifica a sessão inicial do Supabase, exibe um splash minimalista
+  if (store.loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f5f5f7] dark:bg-[#09090b]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">
+            <Mic className="h-5 w-5" />
+          </div>
+          <span className="text-xs font-medium tracking-tight text-zinc-400">
+            GestorVoz
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // Tela inicial voltada ao login + loja de planos quando o usuário não está autenticado
+  if (!store.modoNuvem && !modoDemoAtivo) {
+    return (
+      <LandingAuthScreen
+        darkMode={darkMode}
+        onToggleTheme={toggleTheme}
+        onAuthSuccess={(msg) => {
+          store.recarregarNuvem();
+          showToast(msg);
+        }}
+        onEntrarDemo={() => {
+          setModoDemoAtivo(true);
+          showToast("Modo demonstração ativado.");
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen pb-32">
       {/* Toast flutuante */}
@@ -246,11 +282,17 @@ export function VoxCFOApp() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">
-                  VoxCFO
+                  GestorVoz
                 </h1>
                 <button
                   type="button"
-                  onClick={() => setAuthAberto(true)}
+                  onClick={() => {
+                    if (store.modoNuvem) {
+                      setAuthAberto(true);
+                    } else {
+                      setModoDemoAtivo(false);
+                    }
+                  }}
                   className="touch-manipulation inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-[11px] font-medium text-zinc-700 transition active:scale-95 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
                   <Cloud
@@ -260,7 +302,7 @@ export function VoxCFOApp() {
                         : "h-3 w-3"
                     }
                   />
-                  {store.modoNuvem ? "Supabase" : "Entrar"}
+                  {store.modoNuvem ? "Conta" : "Fazer login"}
                 </button>
               </div>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -401,6 +443,7 @@ export function VoxCFOApp() {
         userEmail={store.userEmail}
         onFechar={() => setAuthAberto(false)}
         onAuthSuccess={(msg) => {
+          setModoDemoAtivo(false);
           store.recarregarNuvem();
           showToast(msg);
         }}
