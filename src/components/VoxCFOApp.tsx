@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  BookOpen,
   CheckCircle2,
   Cloud,
   Mic,
@@ -30,6 +31,7 @@ import { ConsultaCaixaCard } from "@/components/ConsultaCaixaCard";
 import { ManualEntryModal } from "@/components/ManualEntryModal";
 import { AuthModal } from "@/components/AuthModal";
 import { LandingAuthScreen } from "@/components/LandingAuthScreen";
+import { ManualModal } from "@/components/ManualModal";
 
 export function VoxCFOApp() {
   const store = useFinanceStore();
@@ -53,6 +55,7 @@ export function VoxCFOApp() {
   const [manualAberto, setManualAberto] = useState(false);
   const [configAberto, setConfigAberto] = useState(false);
   const [authAberto, setAuthAberto] = useState(false);
+  const [guiaAberto, setGuiaAberto] = useState(false);
   const [nomeEmpresaInput, setNomeEmpresaInput] = useState("");
   const [saldoInicialInput, setSaldoInicialInput] = useState("");
 
@@ -314,6 +317,15 @@ export function VoxCFOApp() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setGuiaAberto(true)}
+              aria-label="Manual de uso"
+              title="Manual de uso"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <BookOpen className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={abrirConfig}
               aria-label="Configurações da empresa"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -447,6 +459,13 @@ export function VoxCFOApp() {
           store.recarregarNuvem();
           showToast(msg);
         }}
+      />
+
+      {/* Manual de Uso integrado */}
+      <ManualModal
+        aberto={guiaAberto}
+        onFechar={() => setGuiaAberto(false)}
+        onTestarComando={(frase) => handleEnviarTextoVoz(frase)}
       />
 
       {/* Modal de Configurações da Empresa */}

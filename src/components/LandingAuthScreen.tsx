@@ -19,6 +19,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import { cn } from "@/lib/format";
+import { ManualModal } from "@/components/ManualModal";
 
 interface LandingAuthScreenProps {
   darkMode: boolean;
@@ -91,6 +92,7 @@ export function LandingAuthScreen({
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [guiaAberto, setGuiaAberto] = useState(false);
 
   const supabaseDisponivel = isSupabaseConfigured();
 
@@ -193,6 +195,13 @@ export function LandingAuthScreen({
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setGuiaAberto(true)}
+              className="text-xs font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+            >
+              Manual
+            </button>
             <a
               href="#planos"
               className="hidden text-xs font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white sm:inline-block"
@@ -589,6 +598,8 @@ export function LandingAuthScreen({
           GestorVoz · Gestão financeira inteligente por voz para empresários.
         </footer>
       </main>
+
+      <ManualModal aberto={guiaAberto} onFechar={() => setGuiaAberto(false)} />
     </div>
   );
 }
