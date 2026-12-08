@@ -147,15 +147,12 @@ export function VoiceRecorderDock({
   const enviadoRef = useRef(false);
   const sessionIdRef = useRef(0);
 
-  // Carrega preferência do usuário; em mobile sugere Áudio HD se preferir precisão máxima
+  // Carrega preferência do usuário; padrão sempre "rapido" (Voz ao vivo + Gemini texto: rápido e preciso)
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("voxcfo_voice_mode") as ModoCaptura | null;
+      const saved = localStorage.getItem("voxcfo_voice_mode_v2") as ModoCaptura | null;
       if (saved === "hd" || saved === "rapido") {
         setModoCaptura(saved);
-      } else if (isMobileDevice()) {
-        // No celular, Áudio HD (envio direto ao Gemini) evita 100% dos bugs do ditado do navegador
-        setModoCaptura("hd");
       }
     } catch {
       // ignora
@@ -191,7 +188,7 @@ export function VoiceRecorderDock({
   function alternarModoCaptura(novoModo: ModoCaptura) {
     setModoCaptura(novoModo);
     try {
-      localStorage.setItem("voxcfo_voice_mode", novoModo);
+      localStorage.setItem("voxcfo_voice_mode_v2", novoModo);
     } catch {
       // ignora
     }

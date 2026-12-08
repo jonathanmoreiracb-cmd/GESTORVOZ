@@ -175,8 +175,8 @@ export async function POST(request: Request) {
         systemInstruction: buildSystemPrompt(dataAtual),
         responseMimeType: "application/json",
         responseSchema: RESPONSE_SCHEMA,
-        temperature: 0,
-        maxOutputTokens: 512,
+        temperature: 0.1,
+        maxOutputTokens: 768,
         thinkingConfig: { thinkingBudget: 0 },
       },
     });

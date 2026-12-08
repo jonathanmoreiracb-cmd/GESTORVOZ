@@ -20,7 +20,7 @@ import type {
   RespostaProcessarVoz,
 } from "@/types/finance";
 import { getTodayISO } from "@/lib/format";
-import { parseVoiceFallback } from "@/lib/voice-fallback";
+import { isConsultaFinanceira } from "@/lib/voice-fallback";
 import { useFinanceStore } from "@/hooks/useFinanceStore";
 import { DashboardView } from "@/components/DashboardView";
 import { FluxoCaixaView } from "@/components/FluxoCaixaView";
@@ -44,10 +44,10 @@ export function VoxCFOApp() {
 
   // Estado do Drawer de Confirmação Rápida
   const [drawerAberto, setDrawerAberto] = useState(false);
-  const [refinandoIA, setRefinandoIA] = useState(false);
   const [transcricaoAtual, setTranscricaoAtual] = useState("");
   const [avisoVoz, setAvisoVoz] = useState<string | undefined>(undefined);
   const [itensExtraidos, setItensExtraidos] = useState<ItemExtraidoVoz[]>([]);
+  const [statusProcessandoTexto, setStatusProcessandoTexto] = useState<string | null>(null);
 
   // Estado da Consulta ao Caixa ("Pergunte ao Caixa")
   const [consultaAtiva, setConsultaAtiva] =
@@ -138,25 +138,20 @@ export function VoxCFOApp() {
 
   async function handleEnviarTextoVoz(texto: string) {
     const hoje = getTodayISO();
-    const previaLocal = parseVoiceFallback(texto, hoje);
 
-    // 1. Se for consulta ao caixa, vai direto para /api/consultar-caixa sem round-trip extra!
-    if (previaLocal.modo === "consulta") {
-      await executarConsultaCaixa(texto);
+    // Se for pergunta ao caixa, vai direto sem passar por /api/processar-voz
+    if (isConsultaFinanceira(texto)) {
+      setStatusProcessandoTexto("Consultando seu caixa...");
+      try {
+        await executarConsultaCaixa(texto);
+      } finally {
+        setStatusProcessandoTexto(null);
+      }
       return;
     }
 
-    // 2. Abertura INSTANTÂNEA (0ms) com pré-extração local enquanto o Gemini refina em paralelo
-    if (previaLocal.itens.length > 0) {
-      setTranscricaoAtual(texto);
-      setAvisoVoz(undefined);
-      setItensExtraidos(previaLocal.itens);
-      setDrawerAberto(true);
-      setRefinandoIA(true);
-    } else {
-      setProcessandoVoz(true);
-    }
-
+    setProcessandoVoz(true);
+    setStatusProcessandoTexto(`Entendendo: "${texto}"`);
     try {
       const res = await fetch("/api/processar-voz", {
         method: "POST",
@@ -170,31 +165,16 @@ export function VoxCFOApp() {
         error?: string;
       };
       if (!res.ok || data.error) {
-        if (previaLocal.itens.length === 0) {
-          showToast(data.error || "Erro ao interpretar comando.");
-        }
+        showToast(data.error || "Erro ao interpretar comando.");
         return;
       }
 
-      if (data.modo === "consulta") {
-        setDrawerAberto(false);
-        await executarConsultaCaixa(data.transcricao);
-        return;
-      }
-
-      if (data.itens && data.itens.length > 0) {
-        setTranscricaoAtual(data.transcricao);
-        setAvisoVoz(data.fonte === "gemini" ? undefined : data.aviso);
-        setItensExtraidos(data.itens);
-        setDrawerAberto(true);
-      }
+      await processarRespostaVoz(data);
     } catch {
-      if (previaLocal.itens.length === 0) {
-        showToast("Falha de conexão ao processar voz.");
-      }
+      showToast("Falha de conexão ao processar voz.");
     } finally {
       setProcessandoVoz(false);
-      setRefinandoIA(false);
+      setStatusProcessandoTexto(null);
     }
   }
 
@@ -467,17 +447,29 @@ export function VoxCFOApp() {
         onEnviarAudio={handleEnviarAudioVoz}
       />
 
+      {/* Pill discreto de processamento rápido */}
+      <AnimatePresence>
+        {statusProcessandoTexto && !drawerAberto && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit max-w-[90vw] items-center gap-2 rounded-full border border-black/[0.08] bg-white/95 px-4 py-2 text-xs font-medium text-zinc-700 shadow-lg backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#16161a]/95 dark:text-zinc-200"
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+            <span className="truncate">{statusProcessandoTexto}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Drawer de Confirmação Rápida (Edição Inline) */}
       <VoiceConfirmDrawer
         aberto={drawerAberto}
         transcricao={transcricaoAtual}
         aviso={avisoVoz}
-        refinandoIA={refinandoIA}
         itensIniciais={itensExtraidos}
-        onFechar={() => {
-          setDrawerAberto(false);
-          setRefinandoIA(false);
-        }}
+        onFechar={() => setDrawerAberto(false)}
         onConfirmar={handleConfirmarItensVoz}
       />
 
