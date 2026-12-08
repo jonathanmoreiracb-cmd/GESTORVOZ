@@ -28,6 +28,7 @@ import { VoiceRecorderDock } from "@/components/VoiceRecorderDock";
 import { VoiceConfirmDrawer } from "@/components/VoiceConfirmDrawer";
 import { ConsultaCaixaCard } from "@/components/ConsultaCaixaCard";
 import { ManualEntryModal } from "@/components/ManualEntryModal";
+import { AuthModal } from "@/components/AuthModal";
 
 export function VoxCFOApp() {
   const store = useFinanceStore();
@@ -49,6 +50,7 @@ export function VoxCFOApp() {
   // Modais auxiliares
   const [manualAberto, setManualAberto] = useState(false);
   const [configAberto, setConfigAberto] = useState(false);
+  const [authAberto, setAuthAberto] = useState(false);
   const [nomeEmpresaInput, setNomeEmpresaInput] = useState("");
   const [saldoInicialInput, setSaldoInicialInput] = useState("");
 
@@ -246,10 +248,20 @@ export function VoxCFOApp() {
                 <h1 className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">
                   VoxCFO
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.06] bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-400">
-                  <Cloud className="h-2.5 w-2.5" />
-                  {store.modoNuvem ? "Supabase" : "Modo Demo"}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setAuthAberto(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.06] bg-white px-2.5 py-0.5 text-[10px] font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <Cloud
+                    className={
+                      store.modoNuvem
+                        ? "h-2.5 w-2.5 text-emerald-500"
+                        : "h-2.5 w-2.5"
+                    }
+                  />
+                  {store.modoNuvem ? "Supabase" : "Entrar / Nuvem"}
+                </button>
               </div>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 {store.profile.nome_empresa}
@@ -380,6 +392,17 @@ export function VoxCFOApp() {
         onSalvar={(input) => {
           store.adicionarTransacao(input);
           showToast("Lançamento manual salvo.");
+        }}
+      />
+
+      {/* Modal de Autenticação Supabase */}
+      <AuthModal
+        aberto={authAberto}
+        userEmail={store.userEmail}
+        onFechar={() => setAuthAberto(false)}
+        onAuthSuccess={(msg) => {
+          store.recarregarNuvem();
+          showToast(msg);
         }}
       />
 
