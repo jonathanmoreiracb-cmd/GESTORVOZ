@@ -82,64 +82,83 @@ export function useFinanceStore() {
       return;
     }
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-    if (!user) {
-      setModoNuvem(false);
-      setUserEmail(null);
+      if (!user) {
+        setModoNuvem(false);
+        setUserEmail(null);
+        loadLocal();
+        return;
+      }
+
+      setModoNuvem(true);
+      setUserEmail(user.email ?? null);
+
+      const [profileRes, txRes, demRes] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        supabase
+          .from("transacoes")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("data_referencia", { ascending: false }),
+        supabase
+          .from("demandas")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+      ]);
+
+      if (profileRes.data) {
+        setProfile({
+          ...(profileRes.data as Profile),
+          saldo_inicial: Number(profileRes.data.saldo_inicial) || 0,
+        });
+      } else {
+        setProfile({
+          id: user.id,
+          nome_empresa:
+            (user.user_metadata?.nome_empresa as string) || "Minha Empresa",
+          saldo_inicial: 0,
+          created_at: new Date().toISOString(),
+        });
+      }
+
+      setTransacoes(
+        ((txRes.data as Transacao[]) || []).map((t) => ({
+          ...t,
+          valor: Number(t.valor),
+        }))
+      );
+      setDemandas((demRes.data as Demanda[]) || []);
+    } catch {
+      loadLocal();
+    } finally {
+      setLoading(false);
+    }
+  }, [loadLocal]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) {
       loadLocal();
       return;
     }
 
-    setModoNuvem(true);
-    setUserEmail(user.email ?? null);
+    loadFromSupabase();
 
-    const [profileRes, txRes, demRes] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      supabase
-        .from("transacoes")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("data_referencia", { ascending: false }),
-      supabase
-        .from("demandas")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false }),
-    ]);
-
-    if (profileRes.data) {
-      setProfile({
-        ...(profileRes.data as Profile),
-        saldo_inicial: Number(profileRes.data.saldo_inicial) || 0,
-      });
-    } else {
-      setProfile({
-        id: user.id,
-        nome_empresa: "Minha Empresa",
-        saldo_inicial: 0,
-        created_at: new Date().toISOString(),
-      });
-    }
-
-    setTransacoes(
-      ((txRes.data as Transacao[]) || []).map((t) => ({
-        ...t,
-        valor: Number(t.valor),
-      }))
-    );
-    setDemandas((demRes.data as Demanda[]) || []);
-    setLoading(false);
-  }, [loadLocal]);
-
-  useEffect(() => {
-    if (isSupabaseConfigured()) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
       loadFromSupabase();
-    } else {
-      loadLocal();
-    }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [loadFromSupabase, loadLocal]);
 
   // Persistência automática em localStorage no modo demo local

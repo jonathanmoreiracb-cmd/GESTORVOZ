@@ -251,16 +251,16 @@ export function VoxCFOApp() {
                 <button
                   type="button"
                   onClick={() => setAuthAberto(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.06] bg-white px-2.5 py-0.5 text-[10px] font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  className="touch-manipulation inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-[11px] font-medium text-zinc-700 transition active:scale-95 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
                   <Cloud
                     className={
                       store.modoNuvem
-                        ? "h-2.5 w-2.5 text-emerald-500"
-                        : "h-2.5 w-2.5"
+                        ? "h-3 w-3 text-emerald-500"
+                        : "h-3 w-3"
                     }
                   />
-                  {store.modoNuvem ? "Supabase" : "Entrar / Nuvem"}
+                  {store.modoNuvem ? "Supabase" : "Entrar"}
                 </button>
               </div>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
