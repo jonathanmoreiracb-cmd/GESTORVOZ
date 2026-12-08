@@ -91,6 +91,19 @@ function resolveRelativeDate(segment: string, baseISO: string): string {
   return baseISO;
 }
 
+const EXTENSO_VALORES: Record<string, number> = {
+  cem: 100,
+  duzentos: 200,
+  trezentos: 300,
+  quatrocentos: 400,
+  quinhentos: 500,
+  seiscentos: 600,
+  setecentos: 700,
+  oitocentos: 800,
+  novecentos: 900,
+  mil: 1000,
+};
+
 function extractValorBRL(segment: string): number | null {
   const lower = segment.toLowerCase();
 
@@ -111,6 +124,16 @@ function extractValorBRL(segment: string): number | null {
     const val = parseFloat(raw);
     if (!Number.isNaN(val) && val > 0) return val;
   }
+
+  // Fallback para valores falados por extenso (ex: "trezentos reais", "mil e quinhentos")
+  let somaExtenso = 0;
+  for (const [palavra, valor] of Object.entries(EXTENSO_VALORES)) {
+    if (new RegExp(`\\b${palavra}\\b`).test(lower)) {
+      somaExtenso += valor;
+    }
+  }
+  if (somaExtenso > 0) return somaExtenso;
+
   return null;
 }
 

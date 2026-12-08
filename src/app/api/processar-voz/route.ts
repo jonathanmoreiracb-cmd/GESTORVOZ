@@ -16,11 +16,12 @@ function buildSystemPrompt(dataAtualISO: string): string {
   }).format(dt);
 
   return `Motor financeiro do GestorVoz (PT-BR). Hoje: ${dataAtualISO} (${diaSemana}).
+Se receber áudio, transcreva fielmente em PT-BR no campo "transcricao" (corrigindo ruídos de ditado como "pics"->"Pix", valores falados por extenso para números exatos).
 Se for pergunta sobre caixa/gastos/vencimentos -> modo="consulta", itens=[].
 Se for comando -> modo="comando", extraia todos os itens em "itens":
 - intencao: "receita" | "despesa" | "conta_pagar" (futuro) | "demanda" (tarefa sem valor)
-- titulo: curto e executivo
-- valor: numero BRL (null se demanda sem valor)
+- titulo: curto, limpo e executivo (sem repetir o valor nem a data)
+- valor: numero BRL preciso (null se demanda sem valor)
 - categoria: "Vendas"|"Serviços"|"Fornecedores"|"Impostos"|"Folha"|"Aluguel & Estrutura"|"Sistemas & Assinaturas"|"Marketing"|"Operacional"|"Financeiro"|"Outros"
 - status: "pago"|"pendente"|"atrasado"
 - data_vencimento: YYYY-MM-DD resolvendo hoje/ontem/amanhã/dia da semana/dia N
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
       if (file instanceof Blob && file.size > 0) {
         const buffer = Buffer.from(await file.arrayBuffer());
         audioBase64 = buffer.toString("base64");
-        audioMimeType = file.type || "audio/webm";
+        audioMimeType = (file.type || "audio/webm").split(";")[0].trim();
       }
     } else {
       const body = (await request.json()) as {
