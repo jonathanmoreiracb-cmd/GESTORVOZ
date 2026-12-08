@@ -20,6 +20,7 @@ import type {
   RespostaProcessarVoz,
 } from "@/types/finance";
 import { getTodayISO } from "@/lib/format";
+import { parseVoiceFallback } from "@/lib/voice-fallback";
 import { useFinanceStore } from "@/hooks/useFinanceStore";
 import { DashboardView } from "@/components/DashboardView";
 import { FluxoCaixaView } from "@/components/FluxoCaixaView";
@@ -43,6 +44,7 @@ export function VoxCFOApp() {
 
   // Estado do Drawer de Confirmação Rápida
   const [drawerAberto, setDrawerAberto] = useState(false);
+  const [refinandoIA, setRefinandoIA] = useState(false);
   const [transcricaoAtual, setTranscricaoAtual] = useState("");
   const [avisoVoz, setAvisoVoz] = useState<string | undefined>(undefined);
   const [itensExtraidos, setItensExtraidos] = useState<ItemExtraidoVoz[]>([]);
@@ -135,28 +137,64 @@ export function VoxCFOApp() {
   }
 
   async function handleEnviarTextoVoz(texto: string) {
-    setProcessandoVoz(true);
+    const hoje = getTodayISO();
+    const previaLocal = parseVoiceFallback(texto, hoje);
+
+    // 1. Se for consulta ao caixa, vai direto para /api/consultar-caixa sem round-trip extra!
+    if (previaLocal.modo === "consulta") {
+      await executarConsultaCaixa(texto);
+      return;
+    }
+
+    // 2. Abertura INSTANTÂNEA (0ms) com pré-extração local enquanto o Gemini refina em paralelo
+    if (previaLocal.itens.length > 0) {
+      setTranscricaoAtual(texto);
+      setAvisoVoz(undefined);
+      setItensExtraidos(previaLocal.itens);
+      setDrawerAberto(true);
+      setRefinandoIA(true);
+    } else {
+      setProcessandoVoz(true);
+    }
+
     try {
       const res = await fetch("/api/processar-voz", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           texto,
-          dataAtual: getTodayISO(),
+          dataAtual: hoje,
         }),
       });
       const data = (await res.json()) as RespostaProcessarVoz & {
         error?: string;
       };
       if (!res.ok || data.error) {
-        showToast(data.error || "Erro ao interpretar comando.");
+        if (previaLocal.itens.length === 0) {
+          showToast(data.error || "Erro ao interpretar comando.");
+        }
         return;
       }
-      await processarRespostaVoz(data);
+
+      if (data.modo === "consulta") {
+        setDrawerAberto(false);
+        await executarConsultaCaixa(data.transcricao);
+        return;
+      }
+
+      if (data.itens && data.itens.length > 0) {
+        setTranscricaoAtual(data.transcricao);
+        setAvisoVoz(data.fonte === "gemini" ? undefined : data.aviso);
+        setItensExtraidos(data.itens);
+        setDrawerAberto(true);
+      }
     } catch {
-      showToast("Falha de conexão ao processar voz.");
+      if (previaLocal.itens.length === 0) {
+        showToast("Falha de conexão ao processar voz.");
+      }
     } finally {
       setProcessandoVoz(false);
+      setRefinandoIA(false);
     }
   }
 
@@ -434,8 +472,12 @@ export function VoxCFOApp() {
         aberto={drawerAberto}
         transcricao={transcricaoAtual}
         aviso={avisoVoz}
+        refinandoIA={refinandoIA}
         itensIniciais={itensExtraidos}
-        onFechar={() => setDrawerAberto(false)}
+        onFechar={() => {
+          setDrawerAberto(false);
+          setRefinandoIA(false);
+        }}
         onConfirmar={handleConfirmarItensVoz}
       />
 

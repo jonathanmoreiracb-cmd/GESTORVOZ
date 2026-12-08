@@ -15,29 +15,18 @@ function buildSystemPrompt(dataAtualISO: string): string {
     weekday: "long",
   }).format(dt);
 
-  return `Você é o motor de inteligência financeira do VoxCFO, um assistente executivo para empresários brasileiros.
-Data de referência de HOJE: ${dataAtualISO} (${diaSemana}).
-
-Sua tarefa:
-1. Se receber um áudio, primeiro transcreva fielmente em Português do Brasil no campo "transcricao". Se receber texto, repita-o limpo em "transcricao".
-2. Classifique se a fala do usuário é:
-   - "consulta": uma pergunta sobre o caixa, saldo, gastos, contas a vencer ou lucro (ex: "Quanto gastei com fornecedores esse mês?", "O que vence amanhã?"). Nesse caso, retorne "modo": "consulta" e "itens": [].
-   - "comando": um ou vários registros financeiros e/ou tarefas operacionais falados em sequência (ex: "Paguei 300 reais de internet hoje, vendi 1.500 no crédito e preciso pagar 2.000 de fornecedor sexta-feira"). Nesse caso, retorne "modo": "comando" e extraia TODOS os itens separadamente no array "itens".
-
-Regras de extração para cada item em "itens":
-- "intencao":
-  * "receita": entradas já recebidas ou a receber (vendas, serviços, recebimentos).
-  * "despesa": pagamentos já efetuados ou gastos avulsos.
-  * "conta_pagar": compromissos futuros a pagar com data de vencimento ("preciso pagar", "tenho boleto", "vence sexta").
-  * "demanda": tarefas operacionais, cobranças ou lembretes sem valor financeiro obrigatório ("cobrar nota fiscal", "ligar para contador").
-- "titulo": curto, executivo e claro em PT-BR (ex: "Internet Fibra", "Venda no Crédito", "Pagamento Fornecedor").
-- "valor": número em BRL (ex: 1500.50). Use 0 ou omita se for "demanda" sem valor.
-- "categoria": escolha estritamente entre: "Vendas", "Serviços", "Fornecedores", "Impostos", "Folha", "Aluguel & Estrutura", "Sistemas & Assinaturas", "Marketing", "Operacional", "Financeiro", "Outros".
-- "status": "pago" (se já foi pago/recebido), "pendente" (se é futuro ou a pagar/receber), "atrasado" (se pendente com data anterior a ${dataAtualISO}).
-- "data_vencimento": formato YYYY-MM-DD resolvendo datas relativas ("hoje", "ontem", "amanhã", "sexta-feira", "dia 10") a partir de ${dataAtualISO}. Se não mencionada, use ${dataAtualISO}.
-- "forma_pagamento": escolha entre "Pix", "Cartão de Crédito", "Cartão de Débito", "Boleto", "Dinheiro", "Transferência". Se não mencionada, infira a mais provável ("Boleto" para contas futuras, "Pix" para pagamentos/vendas rápidas).
-- "natureza_custo": para "despesa" ou "conta_pagar", classifique em "fixo" (aluguel, folha, internet, sistemas) ou "variavel" (fornecedores, impostos, marketing, insumos).
-- "prioridade": para "demanda", classifique em "alta", "media" ou "baixa".`;
+  return `Motor financeiro do GestorVoz (PT-BR). Hoje: ${dataAtualISO} (${diaSemana}).
+Se for pergunta sobre caixa/gastos/vencimentos -> modo="consulta", itens=[].
+Se for comando -> modo="comando", extraia todos os itens em "itens":
+- intencao: "receita" | "despesa" | "conta_pagar" (futuro) | "demanda" (tarefa sem valor)
+- titulo: curto e executivo
+- valor: numero BRL (null se demanda sem valor)
+- categoria: "Vendas"|"Serviços"|"Fornecedores"|"Impostos"|"Folha"|"Aluguel & Estrutura"|"Sistemas & Assinaturas"|"Marketing"|"Operacional"|"Financeiro"|"Outros"
+- status: "pago"|"pendente"|"atrasado"
+- data_vencimento: YYYY-MM-DD resolvendo hoje/ontem/amanhã/dia da semana/dia N
+- forma_pagamento: "Pix"|"Cartão de Crédito"|"Cartão de Débito"|"Boleto"|"Dinheiro"|"Transferência"
+- natureza_custo: "fixo"|"variavel" (para despesa/conta_pagar)
+- prioridade: "alta"|"media"|"baixa" (para demanda)`;
 }
 
 const RESPONSE_SCHEMA = {
@@ -185,7 +174,9 @@ export async function POST(request: Request) {
         systemInstruction: buildSystemPrompt(dataAtual),
         responseMimeType: "application/json",
         responseSchema: RESPONSE_SCHEMA,
-        temperature: 0.1,
+        temperature: 0,
+        maxOutputTokens: 512,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     });
 

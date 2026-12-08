@@ -223,11 +223,14 @@ export function VoiceRecorderDock({
     }
 
     recognitionRef.current?.stop();
-    // Aguarda um breve instante pelo último resultado final do onend;
-    // se o navegador não disparar onend, envia mesmo assim (sem duplicar).
-    setTimeout(() => {
+    // Envia imediatamente se já houver transcrição captada (0ms de espera)
+    if (finalTranscriptRef.current.trim().length >= 2) {
       enviarSeHouverTexto();
-    }, 250);
+    } else {
+      setTimeout(() => {
+        enviarSeHouverTexto();
+      }, 150);
+    }
   }
 
   function cancelarGravacao() {

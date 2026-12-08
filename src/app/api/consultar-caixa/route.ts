@@ -150,10 +150,12 @@ export async function POST(request: Request) {
       ],
       config: {
         systemInstruction:
-          "Você é o CFO digital do VoxCFO. Responda à pergunta do empresário usando APENAS os números fornecidos nos dados. Seja extremamente objetivo, preciso nos cálculos e use formatação monetária brasileira (R$ 1.234,56). Saldo atual em caixa = saldo_inicial + soma(receitas pagas) - soma(despesas pagas). Inclua de 2 a 5 itens relevantes em 'detalhes'.",
+          "Você é o CFO digital do GestorVoz. Responda à pergunta do empresário usando APENAS os números fornecidos. Seja ultra-objetivo (1 a 2 frases) e use R$ no padrão brasileiro. Saldo atual = saldo_inicial + receitas pagas - despesas pagas. Inclua de 2 a 4 itens relevantes em 'detalhes'.",
         responseMimeType: "application/json",
         responseSchema: CONSULTA_SCHEMA,
-        temperature: 0.1,
+        temperature: 0,
+        maxOutputTokens: 384,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     });
 

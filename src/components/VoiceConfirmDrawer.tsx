@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Loader2, Sparkles, Trash2, X } from "lucide-react";
 import {
   CATEGORIAS_FINANCEIRAS,
   FORMAS_PAGAMENTO,
@@ -15,6 +15,7 @@ interface VoiceConfirmDrawerProps {
   aberto: boolean;
   transcricao: string;
   aviso?: string;
+  refinandoIA?: boolean;
   itensIniciais: ItemExtraidoVoz[];
   onFechar: () => void;
   onConfirmar: (itens: ItemExtraidoVoz[]) => void;
@@ -50,23 +51,35 @@ export function VoiceConfirmDrawer({
   aberto,
   transcricao,
   aviso,
+  refinandoIA = false,
   itensIniciais,
   onFechar,
   onConfirmar,
 }: VoiceConfirmDrawerProps) {
   const [itens, setItens] = useState<ItemExtraidoVoz[]>(itensIniciais);
+  const usuarioEditouRef = useRef(false);
 
   useEffect(() => {
-    setItens(itensIniciais);
+    if (aberto) {
+      usuarioEditouRef.current = false;
+    }
+  }, [aberto, transcricao]);
+
+  useEffect(() => {
+    if (!usuarioEditouRef.current) {
+      setItens(itensIniciais);
+    }
   }, [itensIniciais]);
 
   function updateItem(tempId: string, patch: Partial<ItemExtraidoVoz>) {
+    usuarioEditouRef.current = true;
     setItens((prev) =>
       prev.map((item) => (item.tempId === tempId ? { ...item, ...patch } : item))
     );
   }
 
   function removeItem(tempId: string) {
+    usuarioEditouRef.current = true;
     setItens((prev) => prev.filter((item) => item.tempId !== tempId));
   }
 
@@ -85,10 +98,10 @@ export function VoiceConfirmDrawer({
 
           {/* Bottom-Sheet */}
           <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 340, damping: 32 }}
+            initial={{ y: 36, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 36, opacity: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
             className="relative z-10 flex max-h-[88vh] w-full max-w-xl flex-col rounded-t-[28px] border border-black/[0.08] bg-white shadow-2xl dark:border-white/[0.1] dark:bg-[#121215] sm:rounded-[28px]"
           >
             {/* Alça superior mobile */}
@@ -97,13 +110,19 @@ export function VoiceConfirmDrawer({
             {/* Header */}
             <div className="flex items-start justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>
                     {itens.length === 1
                       ? "1 item extraído por voz"
                       : `${itens.length} itens extraídos por voz`}
                   </span>
+                  {refinandoIA && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                      <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                      Refinando IA
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-xs italic text-zinc-500 dark:text-zinc-400">
                   &ldquo;{transcricao}&rdquo;
