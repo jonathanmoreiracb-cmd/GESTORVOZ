@@ -75,6 +75,17 @@ export function VoiceRecorderDock({
   const audioChunksRef = useRef<Blob[]>([]);
   const finalTranscriptRef = useRef("");
   const usandoMediaFallbackRef = useRef(false);
+  const canceladoRef = useRef(false);
+  const enviadoRef = useRef(false);
+
+  function enviarSeHouverTexto() {
+    if (canceladoRef.current || enviadoRef.current) return;
+    const textoFinal = finalTranscriptRef.current.trim();
+    if (textoFinal.length >= 2) {
+      enviadoRef.current = true;
+      onEnviarTexto(textoFinal);
+    }
+  }
 
   useEffect(() => {
     return () => {
@@ -95,6 +106,8 @@ export function VoiceRecorderDock({
     setTranscricaoParcial("");
     finalTranscriptRef.current = "";
     usandoMediaFallbackRef.current = false;
+    canceladoRef.current = false;
+    enviadoRef.current = false;
 
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(20);
@@ -140,6 +153,7 @@ export function VoiceRecorderDock({
 
         recognition.onend = () => {
           setGravando(false);
+          enviarSeHouverTexto();
         };
 
         recognitionRef.current = recognition;
@@ -209,13 +223,15 @@ export function VoiceRecorderDock({
     }
 
     recognitionRef.current?.stop();
-    const textoFinal = finalTranscriptRef.current.trim();
-    if (textoFinal.length >= 2) {
-      onEnviarTexto(textoFinal);
-    }
+    // Aguarda um breve instante pelo último resultado final do onend;
+    // se o navegador não disparar onend, envia mesmo assim (sem duplicar).
+    setTimeout(() => {
+      enviarSeHouverTexto();
+    }, 250);
   }
 
   function cancelarGravacao() {
+    canceladoRef.current = true;
     setGravando(false);
     setTranscricaoParcial("");
     finalTranscriptRef.current = "";
