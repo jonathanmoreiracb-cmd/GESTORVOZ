@@ -6,7 +6,23 @@ import type { ItemExtraidoVoz, RespostaProcessarVoz } from "@/types/finance";
 
 export const runtime = "nodejs";
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"] as const;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Gemini timeout")), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      }
+    );
+  });
+}
 
 function buildSystemPrompt(dataAtualISO: string): string {
   const [y, m, d] = dataAtualISO.split("-").map(Number);
@@ -168,22 +184,45 @@ export async function POST(request: Request) {
       });
     }
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction: buildSystemPrompt(dataAtual),
-        responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA,
-        temperature: 0.1,
-        maxOutputTokens: 768,
-        thinkingConfig: { thinkingBudget: 0 },
-      },
-    });
+    let rawText: string | undefined;
+    let lastError: unknown = null;
 
-    const rawText = response.text;
+    for (const model of GEMINI_MODELS) {
+      try {
+        const response = await withTimeout(
+          ai.models.generateContent({
+            model,
+            contents: [{ role: "user", parts }],
+            config: {
+              systemInstruction: buildSystemPrompt(dataAtual),
+              responseMimeType: "application/json",
+              responseSchema: RESPONSE_SCHEMA,
+              temperature: 0.1,
+              maxOutputTokens: 768,
+              thinkingConfig: { thinkingBudget: 0 },
+            },
+          }),
+          audioBase64 ? 12000 : 6500
+        );
+        if (response.text) {
+          rawText = response.text;
+          break;
+        }
+      } catch (err) {
+        lastError = err;
+        console.warn(`[/api/processar-voz] Falha no modelo ${model}:`, err);
+      }
+    }
+
     if (!rawText) {
-      throw new Error("Resposta vazia do modelo Gemini.");
+      if (texto) {
+        console.warn(
+          "[/api/processar-voz] Usando fallback local devido a instabilidade da API Gemini:",
+          lastError
+        );
+        return NextResponse.json(parseVoiceFallback(texto, dataAtual));
+      }
+      throw lastError ?? new Error("Resposta vazia do modelo Gemini.");
     }
 
     const parsed = JSON.parse(rawText) as {

@@ -7,7 +7,7 @@ import type { Demanda, RespostaConsultaCaixa, Transacao } from "@/types/finance"
 
 export const runtime = "nodejs";
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-2.5-flash-lite";
 
 const CONSULTA_SCHEMA = {
   type: Type.OBJECT,
