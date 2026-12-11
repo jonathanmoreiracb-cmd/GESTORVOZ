@@ -30,6 +30,7 @@ import type {
   RespostaProcessarVoz,
 } from "@/types/finance";
 import type {
+  CotacaoItem,
   CotacoesTempoRealResponse,
   RadarExecutivoData,
 } from "@/types/radar";
@@ -99,10 +100,100 @@ export function VoxCFOApp() {
 
   async function carregarCotacoesAoVivo() {
     try {
-      const res = await fetch("/api/cotacoes", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as CotacoesTempoRealResponse;
-        setCotacoesAoVivo(data);
+      // Busca direto do navegador na AwesomeAPI (CORS liberado, sem bloqueio de datacenter, tempo real de verdade)
+      // e em paralelo consulta /api/cotacoes para trazer a Selic do Banco Central + fallback.
+      const [awesomeRes, serverRes] = await Promise.allSettled([
+        fetch(
+          "https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL",
+          { cache: "no-store" }
+        ).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/cotacoes", { cache: "no-store" }).then((r) =>
+          r.ok ? r.json() : null
+        ),
+      ]);
+
+      const awesome =
+        awesomeRes.status === "fulfilled"
+          ? (awesomeRes.value as Record<
+              string,
+              {
+                bid?: string;
+                high?: string;
+                low?: string;
+                pctChange?: string;
+                timestamp?: string;
+              }
+            > | null)
+          : null;
+
+      const server =
+        serverRes.status === "fulfilled"
+          ? (serverRes.value as CotacoesTempoRealResponse | null)
+          : null;
+
+      if (awesome?.USDBRL?.bid) {
+        const val = Number(awesome.USDBRL.bid);
+        const high = Number(awesome.USDBRL.high ?? val);
+        const low = Number(awesome.USDBRL.low ?? val);
+        const pct = Number(awesome.USDBRL.pctChange ?? 0);
+        const tsDate = awesome.USDBRL.timestamp
+          ? new Date(Number(awesome.USDBRL.timestamp) * 1000)
+          : new Date();
+        const hora = new Intl.DateTimeFormat("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }).format(tsDate);
+
+        const cotacoes: CotacaoItem[] = [
+          {
+            simbolo: "USD",
+            nome: "Dólar",
+            valor: `R$ ${val.toFixed(2).replace(".", ",")}`,
+            variacaoPct: pct,
+          },
+        ];
+
+        if (awesome.EURBRL?.bid) {
+          cotacoes.push({
+            simbolo: "EUR",
+            nome: "Euro",
+            valor: `R$ ${Number(awesome.EURBRL.bid).toFixed(2).replace(".", ",")}`,
+            variacaoPct: Number(awesome.EURBRL.pctChange ?? 0),
+          });
+        }
+
+        if (awesome.BTCBRL?.bid) {
+          cotacoes.push({
+            simbolo: "BTC",
+            nome: "Bitcoin",
+            valor: `R$ ${Math.round(Number(awesome.BTCBRL.bid) / 1000)}k`,
+            variacaoPct: Number(awesome.BTCBRL.pctChange ?? 0),
+          });
+        }
+
+        const selicServer = server?.cotacoes?.find((c) => c.simbolo === "SELIC");
+        if (selicServer) {
+          cotacoes.push(selicServer);
+        }
+
+        setCotacoesAoVivo({
+          dolar: {
+            valor: val,
+            valorFormatado: `R$ ${val.toFixed(2).replace(".", ",")}`,
+            variacaoPct: pct,
+            maxima: `R$ ${high.toFixed(2).replace(".", ",")}`,
+            minima: `R$ ${low.toFixed(2).replace(".", ",")}`,
+            atualizadoHora: hora,
+          },
+          cotacoes,
+          atualizadoEm: new Date().toISOString(),
+        });
+        return;
+      }
+
+      if (server) {
+        setCotacoesAoVivo(server);
       }
     } catch {
       // ignora em background

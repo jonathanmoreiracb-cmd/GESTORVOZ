@@ -97,8 +97,37 @@ export async function GET() {
 
   let usdPrice = usdMeta?.regularMarketPrice;
   let eurPrice = eurMeta?.regularMarketPrice;
+  let usdPct = usdMeta?.regularMarketChangePercent;
+  let usdHigh = usdMeta?.regularMarketDayHigh;
+  let usdLow = usdMeta?.regularMarketDayLow;
 
-  // Fallback automático via Open ER-API se o Yahoo oscilar
+  // Fallback em tempo real via Binance USDTBRL se o Yahoo bloquear o IP do servidor
+  if (!usdPrice) {
+    try {
+      const binanceRes = await fetch(
+        "https://api.binance.com/api/v3/ticker/24hr?symbol=USDTBRL",
+        { cache: "no-store", signal: AbortSignal.timeout(3500) }
+      );
+      if (binanceRes.ok) {
+        const b = (await binanceRes.json()) as {
+          lastPrice?: string;
+          highPrice?: string;
+          lowPrice?: string;
+          priceChangePercent?: string;
+        };
+        if (b.lastPrice) {
+          usdPrice = Number(b.lastPrice);
+          usdHigh = Number(b.highPrice ?? usdPrice);
+          usdLow = Number(b.lowPrice ?? usdPrice);
+          usdPct = Number(b.priceChangePercent ?? 0);
+        }
+      }
+    } catch {
+      // segue para Open ER-API
+    }
+  }
+
+  // Último fallback via Open ER-API
   if (!usdPrice || !eurPrice) {
     const fb = await fetchOpenErFallback();
     if (!usdPrice && fb?.usdBrl) usdPrice = fb.usdBrl;
@@ -108,13 +137,13 @@ export async function GET() {
   if (usdPrice) {
     const prev = usdMeta?.chartPreviousClose;
     const pct =
-      typeof usdMeta?.regularMarketChangePercent === "number"
-        ? usdMeta.regularMarketChangePercent
+      typeof usdPct === "number"
+        ? usdPct
         : prev
           ? ((usdPrice - prev) / prev) * 100
           : 0;
-    const high = usdMeta?.regularMarketDayHigh ?? usdPrice;
-    const low = usdMeta?.regularMarketDayLow ?? usdPrice;
+    const high = usdHigh ?? usdPrice;
+    const low = usdLow ?? usdPrice;
     const tsDate = usdMeta?.regularMarketTime
       ? new Date(usdMeta.regularMarketTime * 1000)
       : new Date();
