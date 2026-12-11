@@ -6,6 +6,7 @@ import type {
   EscopoVida,
   ItemExtraidoVoz,
   NaturezaCusto,
+  NotaExecutiva,
   PrioridadeDemanda,
   Profile,
   StatusTransacao,
@@ -14,6 +15,7 @@ import type {
 } from "@/types/finance";
 import {
   createInitialDemoDemandas,
+  createInitialDemoNotas,
   createInitialDemoProfile,
   createInitialDemoTransacoes,
 } from "@/lib/demo-data";
@@ -26,6 +28,7 @@ const STORAGE_KEYS = {
   profile: "voxcfo_profile_v1",
   transacoes: "voxcfo_transacoes_v1",
   demandas: "voxcfo_demandas_v1",
+  notas: "voxcfo_notas_v1",
 };
 
 export interface NovaTransacaoInput {
@@ -39,6 +42,7 @@ export interface NovaTransacaoInput {
   origem: "voz" | "manual";
   natureza_custo?: NaturezaCusto | null;
   escopo?: EscopoVida;
+  recorrente?: boolean;
 }
 
 export interface NovaDemandaInput {
@@ -48,10 +52,18 @@ export interface NovaDemandaInput {
   escopo?: EscopoVida;
 }
 
+export interface NovaNotaInput {
+  titulo: string;
+  conteudo?: string;
+  tag?: string;
+  escopo?: EscopoVida;
+}
+
 export function useFinanceStore() {
   const [profile, setProfile] = useState<Profile>(createInitialDemoProfile);
   const [transacoes, setTransacoes] = useState<Transacao[]>([]);
   const [demandas, setDemandas] = useState<Demanda[]>([]);
+  const [notas, setNotas] = useState<NotaExecutiva[]>([]);
   const [loading, setLoading] = useState(true);
   const [modoNuvem, setModoNuvem] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -61,6 +73,7 @@ export function useFinanceStore() {
       const savedProfile = localStorage.getItem(STORAGE_KEYS.profile);
       const savedTx = localStorage.getItem(STORAGE_KEYS.transacoes);
       const savedDem = localStorage.getItem(STORAGE_KEYS.demandas);
+      const savedNotas = localStorage.getItem(STORAGE_KEYS.notas);
 
       setProfile(
         savedProfile ? JSON.parse(savedProfile) : createInitialDemoProfile()
@@ -69,10 +82,12 @@ export function useFinanceStore() {
         savedTx ? JSON.parse(savedTx) : createInitialDemoTransacoes()
       );
       setDemandas(savedDem ? JSON.parse(savedDem) : createInitialDemoDemandas());
+      setNotas(savedNotas ? JSON.parse(savedNotas) : createInitialDemoNotas());
     } catch {
       setProfile(createInitialDemoProfile());
       setTransacoes(createInitialDemoTransacoes());
       setDemandas(createInitialDemoDemandas());
+      setNotas(createInitialDemoNotas());
     } finally {
       setLoading(false);
     }
@@ -100,7 +115,7 @@ export function useFinanceStore() {
       setModoNuvem(true);
       setUserEmail(user.email ?? null);
 
-      const [profileRes, txRes, demRes] = await Promise.all([
+      const [profileRes, txRes, demRes, notasRes] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         supabase
           .from("transacoes")
@@ -111,6 +126,12 @@ export function useFinanceStore() {
           .from("demandas")
           .select("*")
           .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("notas")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("fixada", { ascending: false })
           .order("created_at", { ascending: false }),
       ]);
 
@@ -147,6 +168,21 @@ export function useFinanceStore() {
           escopo: d.escopo || "empresa",
         }))
       );
+      if (!notasRes.error && notasRes.data) {
+        setNotas(
+          (notasRes.data as NotaExecutiva[]).map((n) => ({
+            ...n,
+            escopo: n.escopo || "empresa",
+          }))
+        );
+      } else {
+        try {
+          const cachedNotas = localStorage.getItem(STORAGE_KEYS.notas);
+          setNotas(cachedNotas ? JSON.parse(cachedNotas) : []);
+        } catch {
+          setNotas([]);
+        }
+      }
     } catch {
       loadLocal();
     } finally {
@@ -182,10 +218,11 @@ export function useFinanceStore() {
       localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile));
       localStorage.setItem(STORAGE_KEYS.transacoes, JSON.stringify(transacoes));
       localStorage.setItem(STORAGE_KEYS.demandas, JSON.stringify(demandas));
+      localStorage.setItem(STORAGE_KEYS.notas, JSON.stringify(notas));
     } catch {
       // ignora quota excedida
     }
-  }, [profile, transacoes, demandas, loading, modoNuvem]);
+  }, [profile, transacoes, demandas, notas, loading, modoNuvem]);
 
   const adicionarTransacao = useCallback(
     async (input: NovaTransacaoInput) => {
@@ -217,11 +254,15 @@ export function useFinanceStore() {
 
           let { data, error } = await supabase
             .from("transacoes")
-            .insert({ ...basePayload, escopo: input.escopo || "empresa" })
+            .insert({
+              ...basePayload,
+              escopo: input.escopo || "empresa",
+              recorrente: Boolean(input.recorrente),
+            })
             .select()
             .single();
 
-          // Fallback seguro caso a migração da coluna escopo ainda não tenha sido aplicada no banco
+          // Fallback seguro caso a migração das colunas novas ainda não tenha sido aplicada
           if (error) {
             const retry = await supabase
               .from("transacoes")
@@ -309,11 +350,156 @@ export function useFinanceStore() {
     [modoNuvem, profile.id]
   );
 
+  const adicionarNota = useCallback(
+    async (input: NovaNotaInput) => {
+      const novaNota: NotaExecutiva = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `nota-${Date.now()}`,
+        user_id: profile.id,
+        titulo: input.titulo,
+        conteudo: input.conteudo || "",
+        tag: input.tag || "Ideia",
+        escopo: input.escopo || "empresa",
+        fixada: false,
+        created_at: new Date().toISOString(),
+      };
+
+      setNotas((prev) => [novaNota, ...prev]);
+
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data, error } = await supabase
+            .from("notas")
+            .insert({
+              user_id: profile.id,
+              titulo: novaNota.titulo,
+              conteudo: novaNota.conteudo,
+              tag: novaNota.tag,
+              escopo: novaNota.escopo,
+              fixada: false,
+            })
+            .select()
+            .single();
+
+          if (!error && data) {
+            setNotas((prev) =>
+              prev.map((n) =>
+                n.id === novaNota.id ? (data as NotaExecutiva) : n
+              )
+            );
+          } else {
+            try {
+              const current = JSON.parse(
+                localStorage.getItem(STORAGE_KEYS.notas) || "[]"
+              ) as NotaExecutiva[];
+              localStorage.setItem(
+                STORAGE_KEYS.notas,
+                JSON.stringify([novaNota, ...current])
+              );
+            } catch {
+              // ignora
+            }
+          }
+        }
+      }
+    },
+    [modoNuvem, profile.id]
+  );
+
+  const alternarFixarNota = useCallback(
+    async (id: string) => {
+      let novoEstado = true;
+      setNotas((prev) =>
+        prev
+          .map((n) => {
+            if (n.id === id) {
+              novoEstado = !n.fixada;
+              return { ...n, fixada: novoEstado };
+            }
+            return n;
+          })
+          .sort((a, b) => Number(b.fixada) - Number(a.fixada))
+      );
+
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          await supabase
+            .from("notas")
+            .update({ fixada: novoEstado })
+            .eq("id", id);
+        }
+      }
+    },
+    [modoNuvem]
+  );
+
+  const excluirNota = useCallback(
+    async (id: string) => {
+      setNotas((prev) => prev.filter((n) => n.id !== id));
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          await supabase.from("notas").delete().eq("id", id);
+        }
+      }
+    },
+    [modoNuvem]
+  );
+
+  const gerarRecorrentesProximoMes = useCallback(
+    async (listaBase: Transacao[]): Promise<number> => {
+      const recorrentes = listaBase.filter(
+        (t) => t.tipo === "despesa" && t.recorrente
+      );
+      if (recorrentes.length === 0) return 0;
+
+      let criadas = 0;
+      for (const conta of recorrentes) {
+        const [y, m, d] = conta.data_referencia.split("-").map(Number);
+        if (!y || !m || !d) continue;
+        const prox = new Date(y, m, Math.min(d, 28));
+        const proxISO = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, "0")}-${String(prox.getDate()).padStart(2, "0")}`;
+
+        const jaExiste = transacoes.some(
+          (t) =>
+            t.titulo === conta.titulo &&
+            t.data_referencia.slice(0, 7) === proxISO.slice(0, 7)
+        );
+        if (jaExiste) continue;
+
+        await adicionarTransacao({
+          tipo: "despesa",
+          titulo: conta.titulo,
+          valor: Number(conta.valor),
+          categoria: conta.categoria,
+          forma_pagamento: conta.forma_pagamento,
+          status: "pendente",
+          data_referencia: proxISO,
+          origem: "manual",
+          natureza_custo: conta.natureza_custo ?? "fixo",
+          escopo: conta.escopo || "empresa",
+          recorrente: true,
+        });
+        criadas += 1;
+      }
+      return criadas;
+    },
+    [adicionarTransacao, transacoes]
+  );
+
   const salvarItensVoz = useCallback(
     async (itens: ItemExtraidoVoz[]) => {
       for (const item of itens) {
         const escopoItem: EscopoVida = item.escopo || "empresa";
-        if (item.intencao === "demanda") {
+        if (item.intencao === "nota") {
+          await adicionarNota({
+            titulo: item.titulo,
+            conteudo: "",
+            tag: "Voz",
+            escopo: escopoItem,
+          });
+        } else if (item.intencao === "demanda") {
           await adicionarDemanda({
             titulo: item.titulo,
             prioridade: item.prioridade ?? "media",
@@ -341,7 +527,7 @@ export function useFinanceStore() {
         }
       }
     },
-    [adicionarDemanda, adicionarTransacao]
+    [adicionarDemanda, adicionarNota, adicionarTransacao]
   );
 
   const darBaixaTransacao = useCallback(
@@ -456,20 +642,27 @@ export function useFinanceStore() {
     localStorage.removeItem(STORAGE_KEYS.profile);
     localStorage.removeItem(STORAGE_KEYS.transacoes);
     localStorage.removeItem(STORAGE_KEYS.demandas);
+    localStorage.removeItem(STORAGE_KEYS.notas);
     setProfile(createInitialDemoProfile());
     setTransacoes(createInitialDemoTransacoes());
     setDemandas(createInitialDemoDemandas());
+    setNotas(createInitialDemoNotas());
   }, [modoNuvem]);
 
   return {
     profile,
     transacoes,
     demandas,
+    notas,
     loading,
     modoNuvem,
     userEmail,
     adicionarTransacao,
     adicionarDemanda,
+    adicionarNota,
+    alternarFixarNota,
+    excluirNota,
+    gerarRecorrentesProximoMes,
     salvarItensVoz,
     darBaixaTransacao,
     excluirTransacao,

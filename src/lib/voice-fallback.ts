@@ -288,6 +288,14 @@ export function parseVoiceFallback(
       lower.includes("entrou") ||
       lower.includes("venda");
 
+    const isNota =
+      valor === null &&
+      (lower.includes("anotar") ||
+        lower.includes("anota ") ||
+        lower.includes("ideia") ||
+        lower.includes("nota de reunião") ||
+        lower.includes("insight"));
+
     const isDemanda =
       valor === null ||
       lower.includes("cobrar") ||
@@ -301,7 +309,10 @@ export function parseVoiceFallback(
     let status: ItemExtraidoVoz["status"] = "pago";
     let prioridade: PrioridadeDemanda = "media";
 
-    if (isDemanda && valor === null) {
+    if (isNota) {
+      intencao = "nota";
+      status = "pendente";
+    } else if (isDemanda && valor === null) {
       intencao = "demanda";
       status = "pendente";
       if (lower.includes("urgente") || lower.includes("hoje") || lower.includes("cobrar")) {

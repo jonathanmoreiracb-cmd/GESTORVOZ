@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
   Briefcase,
+  Camera,
   CheckCircle2,
   Cloud,
   Layers,
@@ -27,6 +28,7 @@ import type {
 } from "@/types/finance";
 import type { RadarExecutivoData } from "@/types/radar";
 import { cn, getTodayISO } from "@/lib/format";
+import { compressImageForVision } from "@/lib/image-compress";
 import { isConsultaFinanceira } from "@/lib/voice-fallback";
 import { useFinanceStore } from "@/hooks/useFinanceStore";
 import { DashboardView } from "@/components/DashboardView";
@@ -76,6 +78,7 @@ export function VoxCFOApp() {
 
   // Toast estilo pill Apple
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("voxcfo_theme");
@@ -139,6 +142,11 @@ export function VoxCFOApp() {
       (d) => (d.escopo || "empresa") === escopoAtivo
     );
   }, [store.demandas, escopoAtivo]);
+
+  const notasFiltradas = useMemo(() => {
+    if (escopoAtivo === "geral") return store.notas;
+    return store.notas.filter((n) => (n.escopo || "empresa") === escopoAtivo);
+  }, [store.notas, escopoAtivo]);
 
   const saldoInicialAtivo = useMemo(() => {
     const emp = store.profile.saldo_inicial || 0;
@@ -262,6 +270,42 @@ export function VoxCFOApp() {
       showToast("Falha de conexão ao enviar áudio.");
     } finally {
       setProcessandoVoz(false);
+    }
+  }
+
+  async function handleLerDocumentoFoto(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setProcessandoVoz(true);
+    setStatusProcessandoTexto("Lendo boleto / nota fiscal com IA...");
+    try {
+      const comprimida = await compressImageForVision(file);
+      const formData = new FormData();
+      formData.append("documento", comprimida, "documento.jpg");
+      formData.append("dataAtual", getTodayISO());
+      formData.append("escopoAtual", escopoParaCriacao);
+
+      const res = await fetch("/api/ler-documento", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json()) as RespostaProcessarVoz & {
+        error?: string;
+      };
+      if (!res.ok || data.error) {
+        showToast(data.error || "Não foi possível ler o documento.");
+        return;
+      }
+      await processarRespostaVoz(data);
+    } catch {
+      showToast("Falha de conexão ao ler o documento.");
+    } finally {
+      setProcessandoVoz(false);
+      setStatusProcessandoTexto(null);
     }
   }
 
@@ -400,6 +444,23 @@ export function VoxCFOApp() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleLerDocumentoFoto}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              aria-label="Ler boleto ou nota fiscal pela câmera"
+              title="Ler boleto ou nota fiscal pela câmera"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Camera className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -539,12 +600,24 @@ export function VoxCFOApp() {
                   transacoes={transacoesFiltradas}
                   onDarBaixa={handleDarBaixa}
                   onAbrirManual={() => setManualAberto(true)}
+                  onAbrirCamera={() => cameraInputRef.current?.click()}
+                  onGerarRecorrentes={async () => {
+                    const qtd = await store.gerarRecorrentesProximoMes(
+                      transacoesFiltradas
+                    );
+                    showToast(
+                      qtd > 0
+                        ? `${qtd} conta(s) recorrente(s) projetada(s) para o próximo mês.`
+                        : "As contas recorrentes do próximo mês já estão projetadas."
+                    );
+                  }}
                 />
               )}
 
               {abaAtiva === "demandas" && (
                 <DemandasView
                   demandas={demandasFiltradas}
+                  notas={notasFiltradas}
                   onAdicionar={(input) => {
                     store.adicionarDemanda({
                       ...input,
@@ -556,6 +629,18 @@ export function VoxCFOApp() {
                   onExcluir={(id) => {
                     store.excluirDemanda(id);
                     showToast("Demanda removida.");
+                  }}
+                  onAdicionarNota={(input) => {
+                    store.adicionarNota({
+                      ...input,
+                      escopo: escopoParaCriacao,
+                    });
+                    showToast("Nota salva no Segundo Cérebro.");
+                  }}
+                  onFixarNota={store.alternarFixarNota}
+                  onExcluirNota={(id) => {
+                    store.excluirNota(id);
+                    showToast("Nota removida.");
                   }}
                 />
               )}

@@ -38,7 +38,7 @@ function buildSystemPrompt(
 Se receber áudio, transcreva fielmente em PT-BR no campo "transcricao" (corrigindo ruídos de ditado como "pics"->"Pix", valores falados por extenso para números exatos).
 Se for pergunta sobre caixa/gastos/vencimentos -> modo="consulta", itens=[].
 Se for comando -> modo="comando", extraia todos os itens em "itens":
-- intencao: "receita" | "despesa" | "conta_pagar" (futuro) | "demanda" (tarefa sem valor)
+- intencao: "receita" | "despesa" | "conta_pagar" (futuro) | "demanda" (tarefa/cobrança com ação) | "nota" (ideia, anotação de reunião, insight ou decisão sem valor financeiro)
 - escopo: "empresa" | "pessoal" (se mencionar mercado, academia, escola, jantar, médico, família, pessoal -> "pessoal"; se mencionar fornecedor, cliente, imposto, folha, venda, empresa -> "empresa"; caso contrário use "${escopoPadrao}")
 - titulo: curto, limpo e executivo (sem repetir o valor nem a data)
 - valor: numero BRL preciso (null se demanda sem valor)
@@ -69,7 +69,7 @@ const RESPONSE_SCHEMA = {
         properties: {
           intencao: {
             type: Type.STRING,
-            enum: ["receita", "despesa", "conta_pagar", "demanda"],
+            enum: ["receita", "despesa", "conta_pagar", "demanda", "nota"],
           },
           titulo: { type: Type.STRING },
           valor: { type: Type.NUMBER, nullable: true },
@@ -256,7 +256,8 @@ export async function POST(request: Request) {
         ...item,
         tempId: `gemini-${Date.now()}-${idx}`,
         valor:
-          item.intencao === "demanda" && (!item.valor || item.valor === 0)
+          (item.intencao === "demanda" || item.intencao === "nota") &&
+          (!item.valor || item.valor === 0)
             ? null
             : typeof item.valor === "number"
               ? item.valor

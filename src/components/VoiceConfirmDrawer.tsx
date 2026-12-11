@@ -46,6 +46,11 @@ const INTENCAO_META: Record<
     badgeClass:
       "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20",
   },
+  nota: {
+    label: "Nota / Ideia",
+    badgeClass:
+      "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20",
+  },
 };
 
 export function VoiceConfirmDrawer({
@@ -152,8 +157,9 @@ export function VoiceConfirmDrawer({
                 </p>
               ) : (
                 itens.map((item) => {
-                  const meta = INTENCAO_META[item.intencao];
-                  const isDemanda = item.intencao === "demanda";
+                  const meta = INTENCAO_META[item.intencao] || INTENCAO_META.despesa;
+                  const semValor =
+                    item.intencao === "demanda" || item.intencao === "nota";
 
                   return (
                     <div
@@ -178,6 +184,7 @@ export function VoiceConfirmDrawer({
                             <option value="despesa">Despesa</option>
                             <option value="conta_pagar">Conta a Pagar</option>
                             <option value="demanda">Demanda</option>
+                            <option value="nota">Nota / Ideia</option>
                           </select>
 
                           <button
@@ -226,7 +233,7 @@ export function VoiceConfirmDrawer({
                           className="rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-sm font-medium text-zinc-900 focus:border-zinc-400 focus:outline-none dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-100 sm:col-span-2"
                         />
 
-                        {!isDemanda && (
+                        {!semValor && (
                           <div className="relative">
                             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
                               R$
@@ -260,7 +267,7 @@ export function VoiceConfirmDrawer({
                           className="rounded-xl border border-black/[0.06] bg-white px-2.5 py-1.5 text-xs text-zinc-700 focus:outline-none dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-200"
                         />
 
-                        {!isDemanda ? (
+                        {!semValor ? (
                           <>
                             <select
                               value={item.categoria}

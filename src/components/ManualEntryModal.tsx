@@ -36,6 +36,7 @@ export function ManualEntryModal({
   const [status, setStatus] = useState<StatusTransacao>("pago");
   const [dataReferencia, setDataReferencia] = useState<string>(getTodayISO());
   const [naturezaCusto, setNaturezaCusto] = useState<NaturezaCusto>("variavel");
+  const [recorrente, setRecorrente] = useState(false);
 
   useEffect(() => {
     if (aberto) {
@@ -59,10 +60,12 @@ export function ManualEntryModal({
       origem: "manual",
       natureza_custo: tipo === "despesa" ? naturezaCusto : null,
       escopo,
+      recorrente: tipo === "despesa" ? recorrente : false,
     });
 
     setTitulo("");
     setValor("");
+    setRecorrente(false);
     onFechar();
   }
 
@@ -255,6 +258,20 @@ export function ManualEntryModal({
                   </div>
                 )}
               </div>
+
+              {tipo === "despesa" && (
+                <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-black/[0.06] bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-700 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-300">
+                  <span className="font-medium">
+                    Repetir todo mês (Conta recorrente)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={recorrente}
+                    onChange={(e) => setRecorrente(e.target.checked)}
+                    className="h-4 w-4 accent-zinc-950 dark:accent-white"
+                  />
+                </label>
+              )}
 
               <button
                 type="submit"

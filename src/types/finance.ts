@@ -6,7 +6,12 @@ export type PrioridadeDemanda = "alta" | "media" | "baixa";
 export type EscopoVida = "empresa" | "pessoal";
 export type FiltroEscopo = "empresa" | "pessoal" | "geral";
 
-export type IntencaoVozTipo = "receita" | "despesa" | "conta_pagar" | "demanda";
+export type IntencaoVozTipo =
+  | "receita"
+  | "despesa"
+  | "conta_pagar"
+  | "demanda"
+  | "nota";
 
 export type FormaPagamento =
   | "Pix"
@@ -66,6 +71,7 @@ export interface Transacao {
   origem: OrigemRegistro;
   natureza_custo?: NaturezaCusto | null;
   escopo?: EscopoVida;
+  recorrente?: boolean;
   created_at: string;
 }
 
@@ -77,6 +83,17 @@ export interface Demanda {
   prazo: string | null; // YYYY-MM-DD | null
   concluida: boolean;
   escopo?: EscopoVida;
+  created_at: string;
+}
+
+export interface NotaExecutiva {
+  id: string;
+  user_id: string;
+  titulo: string;
+  conteudo: string;
+  tag: string;
+  escopo?: EscopoVida;
+  fixada: boolean;
   created_at: string;
 }
 

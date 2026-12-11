@@ -1,4 +1,4 @@
-import type { Demanda, Profile, Transacao } from "@/types/finance";
+import type { Demanda, NotaExecutiva, Profile, Transacao } from "@/types/finance";
 import { addDaysISO, getTodayISO } from "@/lib/format";
 
 export function createInitialDemoProfile(): Profile {
@@ -43,6 +43,7 @@ export function createInitialDemoTransacoes(): Transacao[] {
       data_referencia: d(-1), // Atrasada
       origem: "manual",
       natureza_custo: "fixo",
+      recorrente: true,
       created_at: now,
     },
     {
@@ -99,6 +100,7 @@ export function createInitialDemoTransacoes(): Transacao[] {
       data_referencia: d(3),
       origem: "manual",
       natureza_custo: "fixo",
+      recorrente: true,
       created_at: now,
     },
     {
@@ -113,6 +115,7 @@ export function createInitialDemoTransacoes(): Transacao[] {
       data_referencia: d(5),
       origem: "manual",
       natureza_custo: "fixo",
+      recorrente: true,
       created_at: now,
     },
     {
@@ -242,6 +245,7 @@ export function createInitialDemoTransacoes(): Transacao[] {
       origem: "manual",
       natureza_custo: "fixo",
       escopo: "pessoal",
+      recorrente: true,
       created_at: now,
     },
     {
@@ -313,6 +317,34 @@ export function createInitialDemoDemandas(): Demanda[] {
       prazo: d(3),
       concluida: false,
       escopo: "pessoal",
+      created_at: now,
+    },
+  ];
+}
+
+export function createInitialDemoNotas(): NotaExecutiva[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: "nota-1",
+      user_id: "demo-user",
+      titulo: "Lançar plano anual com 20% de desconto",
+      conteudo:
+        "Oferecer upgrade anual para os clientes recorrentes no fechamento do trimestre para antecipar caixa.",
+      tag: "Estratégia",
+      escopo: "empresa",
+      fixada: true,
+      created_at: now,
+    },
+    {
+      id: "nota-2",
+      user_id: "demo-user",
+      titulo: "Reunião com contabilidade — revisão tributária",
+      conteudo:
+        "Validar migração de regime e distribuição de lucros antes da virada do mês.",
+      tag: "Reunião",
+      escopo: "empresa",
+      fixada: false,
       created_at: now,
     },
   ];

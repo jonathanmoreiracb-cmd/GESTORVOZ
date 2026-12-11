@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { Camera, Check, Plus, Repeat } from "lucide-react";
 import type { Transacao } from "@/types/finance";
 import {
   cn,
@@ -15,6 +15,8 @@ interface ContasPagarViewProps {
   transacoes: Transacao[];
   onDarBaixa: (id: string) => void;
   onAbrirManual: () => void;
+  onAbrirCamera: () => void;
+  onGerarRecorrentes: () => void;
 }
 
 const CATEGORIAS_FIXAS_PADRAO = new Set([
@@ -32,6 +34,8 @@ export function ContasPagarView({
   transacoes,
   onDarBaixa,
   onAbrirManual,
+  onAbrirCamera,
+  onGerarRecorrentes,
 }: ContasPagarViewProps) {
   const [segmento, setSegmento] = useState<"fixo" | "variavel">("fixo");
 
@@ -57,29 +61,59 @@ export function ContasPagarView({
 
   const totalFixos = fixos.reduce((acc, t) => acc + Number(t.valor), 0);
   const totalVariaveis = variaveis.reduce((acc, t) => acc + Number(t.valor), 0);
+  const qtdRecorrentes = despesas.filter((t) => t.recorrente).length;
   const listaAtual = segmento === "fixo" ? fixos : variaveis;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-white">
             Contas a Pagar &amp; Custos
           </h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Separação entre custos fixos e variáveis
+            Custos fixos, variáveis e recorrências mensais
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onAbrirManual}
-          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-medium text-white shadow-sm transition active:scale-95 hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Nova Conta
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onAbrirCamera}
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 transition active:scale-95 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-[#121215] dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            Ler Boleto
+          </button>
+          <button
+            type="button"
+            onClick={onAbrirManual}
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition active:scale-95 hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Nova
+          </button>
+        </div>
       </div>
+
+      {/* Banner discreto de Contas Recorrentes */}
+      {qtdRecorrentes > 0 && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-white px-4 py-3 dark:border-white/[0.08] dark:bg-[#121215]">
+          <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+            <Repeat className="h-3.5 w-3.5 text-zinc-400" />
+            <span>
+              <strong>{qtdRecorrentes}</strong> conta(s) recorrente(s) mensais
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onGerarRecorrentes}
+            className="rounded-full bg-zinc-100 px-3 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            Projetar próximo mês
+          </button>
+        </div>
+      )}
 
       {/* Segmented Control estilo Apple */}
       <div className="grid grid-cols-2 gap-2.5">
@@ -178,9 +212,19 @@ export function ContasPagarView({
                       className={cn("h-2.5 w-2.5 shrink-0 rounded-full", dotClass)}
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                        {conta.titulo}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                          {conta.titulo}
+                        </p>
+                        {conta.recorrente && (
+                          <span
+                            title="Conta recorrente mensal"
+                            className="inline-flex shrink-0 items-center rounded-full bg-zinc-100 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                          >
+                            Mensal
+                          </span>
+                        )}
+                      </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                         <span>{conta.categoria}</span>
                         <span>•</span>
