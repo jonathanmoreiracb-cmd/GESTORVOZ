@@ -10,6 +10,7 @@ import {
   Layers,
   Mic,
   Moon,
+  Newspaper,
   RotateCcw,
   SlidersHorizontal,
   Sun,
@@ -24,6 +25,7 @@ import type {
   RespostaConsultaCaixa,
   RespostaProcessarVoz,
 } from "@/types/finance";
+import type { RadarExecutivoData } from "@/types/radar";
 import { cn, getTodayISO } from "@/lib/format";
 import { isConsultaFinanceira } from "@/lib/voice-fallback";
 import { useFinanceStore } from "@/hooks/useFinanceStore";
@@ -38,6 +40,7 @@ import { ManualEntryModal } from "@/components/ManualEntryModal";
 import { AuthModal } from "@/components/AuthModal";
 import { LandingAuthScreen } from "@/components/LandingAuthScreen";
 import { ManualModal } from "@/components/ManualModal";
+import { RadarExecutivoModal } from "@/components/RadarExecutivoModal";
 
 export function VoxCFOApp() {
   const store = useFinanceStore();
@@ -64,6 +67,9 @@ export function VoxCFOApp() {
   const [configAberto, setConfigAberto] = useState(false);
   const [authAberto, setAuthAberto] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(false);
+  const [radarAberto, setRadarAberto] = useState(false);
+  const [radarDados, setRadarDados] = useState<RadarExecutivoData | null>(null);
+  const [radarCarregando, setRadarCarregando] = useState(false);
   const [nomeEmpresaInput, setNomeEmpresaInput] = useState("");
   const [saldoInicialInput, setSaldoInicialInput] = useState("");
   const [saldoPessoalInput, setSaldoPessoalInput] = useState("");
@@ -79,6 +85,27 @@ export function VoxCFOApp() {
     setDarkMode(prefersDark);
     document.documentElement.classList.toggle("dark", prefersDark);
   }, []);
+
+  async function carregarRadar() {
+    setRadarCarregando(true);
+    try {
+      const res = await fetch("/api/radar-executivo");
+      if (res.ok) {
+        const data = (await res.json()) as RadarExecutivoData;
+        setRadarDados(data);
+      }
+    } catch {
+      // ignora silenciosamente em background
+    } finally {
+      setRadarCarregando(false);
+    }
+  }
+
+  useEffect(() => {
+    if (store.modoNuvem || modoDemoAtivo) {
+      carregarRadar();
+    }
+  }, [store.modoNuvem, modoDemoAtivo]);
 
   function toggleTheme() {
     setDarkMode((prev) => {
@@ -375,6 +402,18 @@ export function VoxCFOApp() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => {
+                setRadarAberto(true);
+                if (!radarDados) carregarRadar();
+              }}
+              aria-label="Radar Executivo"
+              title="Radar Executivo (Notícias & Mercado)"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Newspaper className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setGuiaAberto(true)}
               aria-label="Manual de uso"
               title="Manual de uso"
@@ -472,9 +511,14 @@ export function VoxCFOApp() {
                   saldoInicialAtivo={saldoInicialAtivo}
                   transacoes={transacoesFiltradas}
                   demandas={demandasFiltradas}
+                  radarDados={radarDados}
                   onDarBaixa={handleDarBaixa}
                   onPerguntaRapida={executarConsultaCaixa}
                   onAbrirManual={() => setManualAberto(true)}
+                  onAbrirRadar={() => {
+                    setRadarAberto(true);
+                    if (!radarDados) carregarRadar();
+                  }}
                 />
               )}
 
@@ -584,6 +628,15 @@ export function VoxCFOApp() {
         aberto={guiaAberto}
         onFechar={() => setGuiaAberto(false)}
         onTestarComando={(frase) => handleEnviarTextoVoz(frase)}
+      />
+
+      {/* Radar Executivo (Cotações + Notícias curadas por IA) */}
+      <RadarExecutivoModal
+        aberto={radarAberto}
+        dados={radarDados}
+        carregando={radarCarregando}
+        onFechar={() => setRadarAberto(false)}
+        onAtualizar={carregarRadar}
       />
 
       {/* Modal de Configurações da Empresa */}
