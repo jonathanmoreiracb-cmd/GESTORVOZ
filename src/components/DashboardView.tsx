@@ -290,35 +290,33 @@ export function DashboardView({
             {/* Glow radial sutil inspirado na logo */}
             <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-500/20 blur-3xl transition group-hover:bg-sky-400/25" />
 
-            <div className="relative flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-400/25">
-                  <DollarSign className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold tracking-tight text-white">
-                      Dólar Comercial
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-sky-300">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
-                      Ao vivo · {cotacoesAoVivo.dolar.atualizadoHora}
-                    </span>
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-400/25">
+                    <DollarSign className="h-3.5 w-3.5" />
                   </div>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    Mín {cotacoesAoVivo.dolar.minima} · Máx{" "}
-                    {cotacoesAoVivo.dolar.maxima}
-                  </p>
+                  <span className="text-xs font-semibold tracking-tight text-white">
+                    Dólar Comercial
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-sky-300">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
+                    {cotacoesAoVivo.dolar.atualizadoHora.slice(0, 5)}
+                  </span>
                 </div>
+                <p className="mt-2 text-[11px] text-zinc-400">
+                  Mín {cotacoesAoVivo.dolar.minima} · Máx{" "}
+                  {cotacoesAoVivo.dolar.maxima}
+                </p>
               </div>
 
-              <div className="text-right">
-                <p className="tabular-nums text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              <div className="shrink-0 text-right">
+                <p className="tabular-nums text-2xl font-semibold leading-none tracking-tight text-white sm:text-3xl">
                   {cotacoesAoVivo.dolar.valorFormatado}
                 </p>
                 <span
                   className={cn(
-                    "inline-flex items-center justify-end gap-0.5 tabular-nums text-[11px] font-semibold",
+                    "mt-1.5 inline-flex items-center justify-end gap-0.5 tabular-nums text-[11px] font-semibold",
                     cotacoesAoVivo.dolar.variacaoPct >= 0
                       ? "text-emerald-400"
                       : "text-rose-400"

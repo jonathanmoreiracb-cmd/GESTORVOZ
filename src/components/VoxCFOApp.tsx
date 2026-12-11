@@ -12,6 +12,7 @@ import {
   Cloud,
   Layers,
   LayoutDashboard,
+  Menu,
   Moon,
   Newspaper,
   Receipt,
@@ -76,6 +77,7 @@ export function VoxCFOApp() {
   const [configAberto, setConfigAberto] = useState(false);
   const [authAberto, setAuthAberto] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(false);
+  const [menuMobileAberto, setMenuMobileAberto] = useState(false);
   const [radarAberto, setRadarAberto] = useState(false);
   const [radarDados, setRadarDados] = useState<RadarExecutivoData | null>(null);
   const [cotacoesAoVivo, setCotacoesAoVivo] =
@@ -739,97 +741,50 @@ export function VoxCFOApp() {
 
       {/* Coluna de Conteúdo Principal (Widescreen no Desktop, Mobile-First no Celular) */}
       <div className="flex-1 min-w-0">
-        {/* Header Mobile (oculto no Desktop pois a Sidebar assume) */}
+        {/* Header Mobile Minimalista estilo iOS (apenas Logo+Nome à esquerda e 2 botões à direita) */}
         <header className="sticky top-0 z-20 border-b border-black/[0.05] bg-[#f5f5f7]/85 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[#09090b]/85 lg:hidden">
-          <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3.5">
-            <div className="flex items-center gap-2.5">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
               <img
                 src="/apple-touch-icon.png"
                 alt="GestorVoz"
                 className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
               />
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
                   <h1 className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">
                     GestorVoz
                   </h1>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (store.modoNuvem) {
-                        setAuthAberto(true);
-                      } else {
-                        setModoDemoAtivo(false);
-                      }
-                    }}
-                    className="touch-manipulation inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-[11px] font-medium text-zinc-700 transition active:scale-95 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                  >
-                    <Cloud
-                      className={
-                        store.modoNuvem
-                          ? "h-3 w-3 text-emerald-500"
-                          : "h-3 w-3 text-sky-500"
-                      }
-                    />
-                    {store.modoNuvem ? "Conta" : "Fazer login"}
-                  </button>
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 shrink-0 rounded-full",
+                      store.modoNuvem ? "bg-emerald-500" : "bg-sky-500"
+                    )}
+                    title={store.modoNuvem ? "Conectado à nuvem" : "Modo demonstração"}
+                  />
                 </div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                   {store.profile.nome_empresa}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
                 aria-label="Ler boleto ou nota fiscal pela câmera"
-                title="Ler boleto ou nota fiscal pela câmera"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className="touch-manipulation flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-700 transition active:scale-95 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-200"
               >
-                <Camera className="h-4 w-4" />
+                <Camera className="h-4 w-4 text-sky-500" />
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setRadarAberto(true);
-                  if (!radarDados) carregarRadar();
-                }}
-                aria-label="Radar Executivo"
-                title="Radar Executivo (Notícias & Mercado)"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+                onClick={() => setMenuMobileAberto(true)}
+                aria-label="Abrir menu"
+                className="touch-manipulation flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-700 transition active:scale-95 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-200"
               >
-                <Newspaper className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setGuiaAberto(true)}
-                aria-label="Manual de uso"
-                title="Manual de uso"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                <BookOpen className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={abrirConfig}
-                aria-label="Configurações da empresa"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label="Alternar tema claro ou escuro"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                {darkMode ? (
-                  <Sun className="h-4 w-4" />
-                ) : (
-                  <Moon className="h-4 w-4" />
-                )}
+                <Menu className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -1054,6 +1009,138 @@ export function VoxCFOApp() {
         onFechar={() => setRadarAberto(false)}
         onAtualizar={carregarRadar}
       />
+
+      {/* Action Sheet Mobile (Menu limpo estilo iOS) */}
+      <AnimatePresence>
+        {menuMobileAberto && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMenuMobileAberto(false)}
+              className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              onClick={(e) => e.stopPropagation()}
+              className="pb-safe relative z-10 w-full max-w-md rounded-t-[28px] border border-black/[0.08] bg-white p-5 shadow-2xl dark:border-white/[0.1] dark:bg-[#121215]"
+            >
+              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src="/apple-touch-icon.png"
+                    alt="GestorVoz"
+                    className="h-9 w-9 rounded-xl object-cover ring-1 ring-black/10 dark:ring-white/15"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-zinc-950 dark:text-white">
+                      {store.profile.nome_empresa}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {store.modoNuvem
+                        ? store.userEmail || "Conectado à nuvem"
+                        : "Modo demonstração"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMenuMobileAberto(false)}
+                  className="rounded-full p-2 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuMobileAberto(false);
+                    if (store.modoNuvem) setAuthAberto(true);
+                    else setModoDemoAtivo(false);
+                  }}
+                  className="touch-manipulation flex w-full items-center justify-between rounded-2xl bg-zinc-50 px-4 py-3 text-left text-xs font-semibold text-zinc-900 transition active:scale-[0.99] dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  <span className="flex items-center gap-3">
+                    <Cloud
+                      className={cn(
+                        "h-4 w-4",
+                        store.modoNuvem ? "text-emerald-500" : "text-sky-500"
+                      )}
+                    />
+                    {store.modoNuvem ? "Minha Conta na Nuvem" : "Entrar / Criar conta"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuMobileAberto(false);
+                    setRadarAberto(true);
+                    if (!radarDados) carregarRadar();
+                  }}
+                  className="touch-manipulation flex w-full items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left text-xs font-semibold text-zinc-900 transition active:scale-[0.99] dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  <Newspaper className="h-4 w-4 text-sky-500" />
+                  Radar Executivo (Notícias &amp; Mercado)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuMobileAberto(false);
+                    setGuiaAberto(true);
+                  }}
+                  className="touch-manipulation flex w-full items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left text-xs font-semibold text-zinc-900 transition active:scale-[0.99] dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  <BookOpen className="h-4 w-4 text-zinc-500" />
+                  Manual Rápido de Uso
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuMobileAberto(false);
+                    abrirConfig();
+                  }}
+                  className="touch-manipulation flex w-full items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left text-xs font-semibold text-zinc-900 transition active:scale-[0.99] dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  <SlidersHorizontal className="h-4 w-4 text-zinc-500" />
+                  Ajustes da Empresa &amp; Saldos
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleTheme();
+                    setMenuMobileAberto(false);
+                  }}
+                  className="touch-manipulation flex w-full items-center justify-between rounded-2xl bg-zinc-50 px-4 py-3 text-left text-xs font-semibold text-zinc-900 transition active:scale-[0.99] dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  <span className="flex items-center gap-3">
+                    {darkMode ? (
+                      <Sun className="h-4 w-4 text-amber-500" />
+                    ) : (
+                      <Moon className="h-4 w-4 text-sky-500" />
+                    )}
+                    Aparência
+                  </span>
+                  <span className="text-[11px] font-medium text-zinc-400">
+                    {darkMode ? "Modo Escuro" : "Modo Claro"}
+                  </span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Modal de Configurações da Empresa */}
       <AnimatePresence>
