@@ -66,8 +66,12 @@ function parseRssXml(xml: string, limit = 6): RawRssItem[] {
 async function fetchCotacoes(): Promise<CotacaoItem[]> {
   const cotacoes: CotacaoItem[] = [];
 
-  const [awesomeRes, bcbRes] = await Promise.allSettled([
-    fetch("https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,BTC-BRL", {
+  const [erRes, btcRes, bcbRes] = await Promise.allSettled([
+    fetch("https://open.er-api.com/v6/latest/USD", {
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(4500),
+    }),
+    fetch("https://api.coinbase.com/v2/prices/BTC-BRL/spot", {
       next: { revalidate: 300 },
       signal: AbortSignal.timeout(4500),
     }),
@@ -80,44 +84,49 @@ async function fetchCotacoes(): Promise<CotacaoItem[]> {
     ),
   ]);
 
-  if (awesomeRes.status === "fulfilled" && awesomeRes.value.ok) {
+  if (erRes.status === "fulfilled" && erRes.value.ok) {
     try {
-      const data = (await awesomeRes.value.json()) as Record<
-        string,
-        { bid?: string; pctChange?: string }
-      >;
-
-      if (data.USDBRL?.bid) {
-        const val = Number(data.USDBRL.bid);
+      const data = (await erRes.value.json()) as {
+        rates?: { BRL?: number; EUR?: number };
+      };
+      const usdBrl = data.rates?.BRL;
+      const usdEur = data.rates?.EUR;
+      if (usdBrl) {
         cotacoes.push({
           simbolo: "USD",
           nome: "Dólar",
-          valor: `R$ ${val.toFixed(2).replace(".", ",")}`,
-          variacaoPct: Number(data.USDBRL.pctChange ?? 0),
+          valor: `R$ ${usdBrl.toFixed(2).replace(".", ",")}`,
+          variacaoPct: null,
         });
       }
-
-      if (data.EURBRL?.bid) {
-        const val = Number(data.EURBRL.bid);
+      if (usdBrl && usdEur) {
+        const eurBrl = usdBrl / usdEur;
         cotacoes.push({
           simbolo: "EUR",
           nome: "Euro",
-          valor: `R$ ${val.toFixed(2).replace(".", ",")}`,
-          variacaoPct: Number(data.EURBRL.pctChange ?? 0),
+          valor: `R$ ${eurBrl.toFixed(2).replace(".", ",")}`,
+          variacaoPct: null,
         });
       }
+    } catch {
+      // ignora
+    }
+  }
 
-      if (data.BTCBRL?.bid) {
-        const val = Number(data.BTCBRL.bid);
+  if (btcRes.status === "fulfilled" && btcRes.value.ok) {
+    try {
+      const data = (await btcRes.value.json()) as { data?: { amount?: string } };
+      const val = Number(data.data?.amount);
+      if (!Number.isNaN(val) && val > 0) {
         cotacoes.push({
           simbolo: "BTC",
           nome: "Bitcoin",
           valor: `R$ ${Math.round(val / 1000)}k`,
-          variacaoPct: Number(data.BTCBRL.pctChange ?? 0),
+          variacaoPct: null,
         });
       }
     } catch {
-      // ignora parse error
+      // ignora
     }
   }
 
@@ -136,15 +145,6 @@ async function fetchCotacoes(): Promise<CotacaoItem[]> {
     } catch {
       // ignora
     }
-  }
-
-  // Fallback mínimo se alguma API pública oscilar
-  if (cotacoes.length === 0) {
-    return [
-      { simbolo: "USD", nome: "Dólar", valor: "Indisp.", variacaoPct: null },
-      { simbolo: "EUR", nome: "Euro", valor: "Indisp.", variacaoPct: null },
-      { simbolo: "SELIC", nome: "Selic", valor: "Indisp.", variacaoPct: null },
-    ];
   }
 
   return cotacoes;

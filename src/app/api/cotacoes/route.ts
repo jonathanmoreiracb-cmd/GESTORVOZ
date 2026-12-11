@@ -17,101 +17,162 @@ function formatHoraBR(date: Date): string {
   }).format(date);
 }
 
+interface YahooChartMeta {
+  regularMarketPrice?: number;
+  regularMarketDayHigh?: number;
+  regularMarketDayLow?: number;
+  regularMarketChangePercent?: number;
+  chartPreviousClose?: number;
+  regularMarketTime?: number;
+}
+
+async function fetchYahooQuote(symbol: string): Promise<YahooChartMeta | null> {
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=5m&range=1d`,
+      {
+        cache: "no-store",
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        },
+        signal: AbortSignal.timeout(4500),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      chart?: { result?: { meta?: YahooChartMeta }[] };
+    };
+    return json.chart?.result?.[0]?.meta ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchOpenErFallback(): Promise<{
+  usdBrl?: number;
+  eurBrl?: number;
+} | null> {
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      rates?: { BRL?: number; EUR?: number };
+    };
+    const usdBrl = data.rates?.BRL;
+    const usdEur = data.rates?.EUR;
+    const eurBrl = usdBrl && usdEur ? usdBrl / usdEur : undefined;
+    return { usdBrl, eurBrl };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   const cotacoes: CotacaoItem[] = [];
   let dolar: DolarTempoReal | null = null;
 
-  const [awesomeRes, bcbRes] = await Promise.allSettled([
-    fetch("https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,BTC-BRL", {
+  const [usdMeta, eurMeta, btcRes, bcbRes] = await Promise.all([
+    fetchYahooQuote("BRL=X"),
+    fetchYahooQuote("EURBRL=X"),
+    fetch("https://api.coinbase.com/v2/prices/BTC-BRL/spot", {
       cache: "no-store",
-      signal: AbortSignal.timeout(4500),
-    }),
+      signal: AbortSignal.timeout(4000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null) as Promise<{ data?: { amount?: string } } | null>,
     fetch(
       "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json",
       {
         next: { revalidate: 21600 },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(4000),
       }
-    ),
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null) as Promise<{ valor?: string }[] | null>,
   ]);
 
-  if (awesomeRes.status === "fulfilled" && awesomeRes.value.ok) {
-    try {
-      const data = (await awesomeRes.value.json()) as Record<
-        string,
-        {
-          bid?: string;
-          high?: string;
-          low?: string;
-          pctChange?: string;
-          timestamp?: string;
-        }
-      >;
+  let usdPrice = usdMeta?.regularMarketPrice;
+  let eurPrice = eurMeta?.regularMarketPrice;
 
-      if (data.USDBRL?.bid) {
-        const val = Number(data.USDBRL.bid);
-        const high = Number(data.USDBRL.high ?? val);
-        const low = Number(data.USDBRL.low ?? val);
-        const pct = Number(data.USDBRL.pctChange ?? 0);
-        const tsDate = data.USDBRL.timestamp
-          ? new Date(Number(data.USDBRL.timestamp) * 1000)
-          : new Date();
+  // Fallback automático via Open ER-API se o Yahoo oscilar
+  if (!usdPrice || !eurPrice) {
+    const fb = await fetchOpenErFallback();
+    if (!usdPrice && fb?.usdBrl) usdPrice = fb.usdBrl;
+    if (!eurPrice && fb?.eurBrl) eurPrice = fb.eurBrl;
+  }
 
-        dolar = {
-          valor: val,
-          valorFormatado: `R$ ${val.toFixed(2).replace(".", ",")}`,
-          variacaoPct: pct,
-          maxima: `R$ ${high.toFixed(2).replace(".", ",")}`,
-          minima: `R$ ${low.toFixed(2).replace(".", ",")}`,
-          atualizadoHora: formatHoraBR(tsDate),
-        };
+  if (usdPrice) {
+    const prev = usdMeta?.chartPreviousClose;
+    const pct =
+      typeof usdMeta?.regularMarketChangePercent === "number"
+        ? usdMeta.regularMarketChangePercent
+        : prev
+          ? ((usdPrice - prev) / prev) * 100
+          : 0;
+    const high = usdMeta?.regularMarketDayHigh ?? usdPrice;
+    const low = usdMeta?.regularMarketDayLow ?? usdPrice;
+    const tsDate = usdMeta?.regularMarketTime
+      ? new Date(usdMeta.regularMarketTime * 1000)
+      : new Date();
 
-        cotacoes.push({
-          simbolo: "USD",
-          nome: "Dólar",
-          valor: dolar.valorFormatado,
-          variacaoPct: pct,
-        });
-      }
+    dolar = {
+      valor: usdPrice,
+      valorFormatado: `R$ ${usdPrice.toFixed(2).replace(".", ",")}`,
+      variacaoPct: pct,
+      maxima: `R$ ${high.toFixed(2).replace(".", ",")}`,
+      minima: `R$ ${low.toFixed(2).replace(".", ",")}`,
+      atualizadoHora: formatHoraBR(tsDate),
+    };
 
-      if (data.EURBRL?.bid) {
-        const val = Number(data.EURBRL.bid);
-        cotacoes.push({
-          simbolo: "EUR",
-          nome: "Euro",
-          valor: `R$ ${val.toFixed(2).replace(".", ",")}`,
-          variacaoPct: Number(data.EURBRL.pctChange ?? 0),
-        });
-      }
+    cotacoes.push({
+      simbolo: "USD",
+      nome: "Dólar",
+      valor: dolar.valorFormatado,
+      variacaoPct: pct,
+    });
+  }
 
-      if (data.BTCBRL?.bid) {
-        const val = Number(data.BTCBRL.bid);
-        cotacoes.push({
-          simbolo: "BTC",
-          nome: "Bitcoin",
-          valor: `R$ ${Math.round(val / 1000)}k`,
-          variacaoPct: Number(data.BTCBRL.pctChange ?? 0),
-        });
-      }
-    } catch {
-      // ignora erro de parse
+  if (eurPrice) {
+    const prev = eurMeta?.chartPreviousClose;
+    const pct =
+      typeof eurMeta?.regularMarketChangePercent === "number"
+        ? eurMeta.regularMarketChangePercent
+        : prev
+          ? ((eurPrice - prev) / prev) * 100
+          : null;
+    cotacoes.push({
+      simbolo: "EUR",
+      nome: "Euro",
+      valor: `R$ ${eurPrice.toFixed(2).replace(".", ",")}`,
+      variacaoPct: pct,
+    });
+  }
+
+  if (btcRes?.data?.amount) {
+    const btcVal = Number(btcRes.data.amount);
+    if (!Number.isNaN(btcVal) && btcVal > 0) {
+      cotacoes.push({
+        simbolo: "BTC",
+        nome: "Bitcoin",
+        valor: `R$ ${Math.round(btcVal / 1000)}k`,
+        variacaoPct: null,
+      });
     }
   }
 
-  if (bcbRes.status === "fulfilled" && bcbRes.value.ok) {
-    try {
-      const arr = (await bcbRes.value.json()) as { valor?: string }[];
-      if (arr?.[0]?.valor) {
-        const selic = Number(arr[0].valor);
-        cotacoes.push({
-          simbolo: "SELIC",
-          nome: "Selic",
-          valor: `${selic.toFixed(2).replace(".", ",")}%`,
-          variacaoPct: null,
-        });
-      }
-    } catch {
-      // ignora
+  if (bcbRes?.[0]?.valor) {
+    const selic = Number(bcbRes[0].valor);
+    if (!Number.isNaN(selic)) {
+      cotacoes.push({
+        simbolo: "SELIC",
+        nome: "Selic",
+        valor: `${selic.toFixed(2).replace(".", ",")}%`,
+        variacaoPct: null,
+      });
     }
   }
 
