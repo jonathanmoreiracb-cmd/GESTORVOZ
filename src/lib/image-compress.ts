@@ -45,3 +45,12 @@ export async function compressImageForVision(file: File): Promise<Blob> {
     img.src = objectUrl;
   });
 }
+
+export async function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Erro ao converter imagem"));
+    reader.readAsDataURL(blob);
+  });
+}

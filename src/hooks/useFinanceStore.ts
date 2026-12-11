@@ -2,23 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type {
+  CompraPedido,
+  CorNegocio,
   Demanda,
   EscopoVida,
   ItemExtraidoVoz,
   NaturezaCusto,
+  Negocio,
   NotaExecutiva,
   PrioridadeDemanda,
   Profile,
+  StatusEntrega,
   StatusTransacao,
   TipoTransacao,
   Transacao,
 } from "@/types/finance";
 import {
+  createInitialDemoCompras,
   createInitialDemoDemandas,
+  createInitialDemoNegocios,
   createInitialDemoNotas,
   createInitialDemoProfile,
   createInitialDemoTransacoes,
 } from "@/lib/demo-data";
+import { blobToDataUrl, compressImageForVision } from "@/lib/image-compress";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -29,6 +36,8 @@ const STORAGE_KEYS = {
   transacoes: "voxcfo_transacoes_v1",
   demandas: "voxcfo_demandas_v1",
   notas: "voxcfo_notas_v1",
+  negocios: "voxcfo_negocios_v1",
+  compras: "voxcfo_compras_v1",
 };
 
 export interface NovaTransacaoInput {
@@ -59,11 +68,30 @@ export interface NovaNotaInput {
   escopo?: EscopoVida;
 }
 
+export interface NovoNegocioInput {
+  nome: string;
+  segmento: string;
+  cor: CorNegocio;
+}
+
+export interface NovaCompraInput {
+  negocio_id: string | null;
+  negocio_nome: string;
+  fornecedor: string;
+  itens: string;
+  valor: number;
+  data_compra: string;
+  comprovanteFile?: File | null;
+  lancarNoFinanceiro?: boolean;
+}
+
 export function useFinanceStore() {
   const [profile, setProfile] = useState<Profile>(createInitialDemoProfile);
   const [transacoes, setTransacoes] = useState<Transacao[]>([]);
   const [demandas, setDemandas] = useState<Demanda[]>([]);
   const [notas, setNotas] = useState<NotaExecutiva[]>([]);
+  const [negocios, setNegocios] = useState<Negocio[]>([]);
+  const [compras, setCompras] = useState<CompraPedido[]>([]);
   const [loading, setLoading] = useState(true);
   const [modoNuvem, setModoNuvem] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -74,6 +102,8 @@ export function useFinanceStore() {
       const savedTx = localStorage.getItem(STORAGE_KEYS.transacoes);
       const savedDem = localStorage.getItem(STORAGE_KEYS.demandas);
       const savedNotas = localStorage.getItem(STORAGE_KEYS.notas);
+      const savedNegocios = localStorage.getItem(STORAGE_KEYS.negocios);
+      const savedCompras = localStorage.getItem(STORAGE_KEYS.compras);
 
       setProfile(
         savedProfile ? JSON.parse(savedProfile) : createInitialDemoProfile()
@@ -83,11 +113,19 @@ export function useFinanceStore() {
       );
       setDemandas(savedDem ? JSON.parse(savedDem) : createInitialDemoDemandas());
       setNotas(savedNotas ? JSON.parse(savedNotas) : createInitialDemoNotas());
+      setNegocios(
+        savedNegocios ? JSON.parse(savedNegocios) : createInitialDemoNegocios()
+      );
+      setCompras(
+        savedCompras ? JSON.parse(savedCompras) : createInitialDemoCompras()
+      );
     } catch {
       setProfile(createInitialDemoProfile());
       setTransacoes(createInitialDemoTransacoes());
       setDemandas(createInitialDemoDemandas());
       setNotas(createInitialDemoNotas());
+      setNegocios(createInitialDemoNegocios());
+      setCompras(createInitialDemoCompras());
     } finally {
       setLoading(false);
     }
@@ -115,25 +153,36 @@ export function useFinanceStore() {
       setModoNuvem(true);
       setUserEmail(user.email ?? null);
 
-      const [profileRes, txRes, demRes, notasRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-        supabase
-          .from("transacoes")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("data_referencia", { ascending: false }),
-        supabase
-          .from("demandas")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("notas")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("fixada", { ascending: false })
-          .order("created_at", { ascending: false }),
-      ]);
+      const [profileRes, txRes, demRes, notasRes, negRes, cmpRes] =
+        await Promise.all([
+          supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+          supabase
+            .from("transacoes")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("data_referencia", { ascending: false }),
+          supabase
+            .from("demandas")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("notas")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("fixada", { ascending: false })
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("negocios")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: true }),
+          supabase
+            .from("compras_pedidos")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("data_compra", { ascending: false }),
+        ]);
 
       if (profileRes.data) {
         setProfile({
@@ -183,6 +232,33 @@ export function useFinanceStore() {
           setNotas([]);
         }
       }
+
+      if (!negRes.error && negRes.data) {
+        setNegocios(negRes.data as Negocio[]);
+      } else {
+        try {
+          const cached = localStorage.getItem(STORAGE_KEYS.negocios);
+          setNegocios(cached ? JSON.parse(cached) : []);
+        } catch {
+          setNegocios([]);
+        }
+      }
+
+      if (!cmpRes.error && cmpRes.data) {
+        setCompras(
+          (cmpRes.data as CompraPedido[]).map((c) => ({
+            ...c,
+            valor: Number(c.valor) || 0,
+          }))
+        );
+      } else {
+        try {
+          const cached = localStorage.getItem(STORAGE_KEYS.compras);
+          setCompras(cached ? JSON.parse(cached) : []);
+        } catch {
+          setCompras([]);
+        }
+      }
     } catch {
       loadLocal();
     } finally {
@@ -219,10 +295,12 @@ export function useFinanceStore() {
       localStorage.setItem(STORAGE_KEYS.transacoes, JSON.stringify(transacoes));
       localStorage.setItem(STORAGE_KEYS.demandas, JSON.stringify(demandas));
       localStorage.setItem(STORAGE_KEYS.notas, JSON.stringify(notas));
+      localStorage.setItem(STORAGE_KEYS.negocios, JSON.stringify(negocios));
+      localStorage.setItem(STORAGE_KEYS.compras, JSON.stringify(compras));
     } catch {
       // ignora quota excedida
     }
-  }, [profile, transacoes, demandas, notas, loading, modoNuvem]);
+  }, [profile, transacoes, demandas, notas, negocios, compras, loading, modoNuvem]);
 
   const adicionarTransacao = useCallback(
     async (input: NovaTransacaoInput) => {
@@ -637,16 +715,249 @@ export function useFinanceStore() {
     [modoNuvem, profile.id]
   );
 
+  const adicionarNegocio = useCallback(
+    async (input: NovoNegocioInput) => {
+      const novo: Negocio = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `neg-${Date.now()}`,
+        user_id: profile.id,
+        nome: input.nome.trim(),
+        segmento: input.segmento.trim() || "Empresa",
+        cor: input.cor,
+        created_at: new Date().toISOString(),
+      };
+
+      setNegocios((prev) => [...prev, novo]);
+
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data, error } = await supabase
+            .from("negocios")
+            .insert({
+              user_id: profile.id,
+              nome: novo.nome,
+              segmento: novo.segmento,
+              cor: novo.cor,
+            })
+            .select()
+            .single();
+
+          if (!error && data) {
+            setNegocios((prev) =>
+              prev.map((n) => (n.id === novo.id ? (data as Negocio) : n))
+            );
+          } else {
+            try {
+              const curr = JSON.parse(
+                localStorage.getItem(STORAGE_KEYS.negocios) || "[]"
+              ) as Negocio[];
+              localStorage.setItem(
+                STORAGE_KEYS.negocios,
+                JSON.stringify([...curr, novo])
+              );
+            } catch {
+              // ignora
+            }
+          }
+        }
+      }
+    },
+    [modoNuvem, profile.id]
+  );
+
+  const excluirNegocio = useCallback(
+    async (id: string) => {
+      setNegocios((prev) => prev.filter((n) => n.id !== id));
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          await supabase.from("negocios").delete().eq("id", id);
+        }
+      }
+    },
+    [modoNuvem]
+  );
+
+  const adicionarCompra = useCallback(
+    async (input: NovaCompraInput) => {
+      let comprovanteUrl: string | null = null;
+
+      if (input.comprovanteFile) {
+        try {
+          const comprimida = await compressImageForVision(input.comprovanteFile);
+          if (modoNuvem) {
+            const supabase = getSupabaseBrowserClient();
+            if (supabase) {
+              const path = `${profile.id}/${Date.now()}.jpg`;
+              const { error: uploadErr } = await supabase.storage
+                .from("comprovantes")
+                .upload(path, comprimida, {
+                  contentType: "image/jpeg",
+                  upsert: false,
+                });
+              if (!uploadErr) {
+                const { data: pub } = supabase.storage
+                  .from("comprovantes")
+                  .getPublicUrl(path);
+                comprovanteUrl = pub.publicUrl;
+              }
+            }
+          }
+          // Fallback local comprimido se o bucket Storage ainda não foi criado ou em modo demo
+          if (!comprovanteUrl) {
+            comprovanteUrl = await blobToDataUrl(comprimida);
+          }
+        } catch {
+          comprovanteUrl = null;
+        }
+      }
+
+      const novaCompra: CompraPedido = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `cmp-${Date.now()}`,
+        user_id: profile.id,
+        negocio_id: input.negocio_id,
+        negocio_nome: input.negocio_nome || "Geral",
+        fornecedor: input.fornecedor.trim(),
+        itens: input.itens.trim(),
+        valor: Number(input.valor) || 0,
+        data_compra: input.data_compra,
+        status_entrega: "aguardando",
+        observacao_conferencia: null,
+        comprovante_url: comprovanteUrl,
+        conferido_em: null,
+        created_at: new Date().toISOString(),
+      };
+
+      setCompras((prev) => [novaCompra, ...prev]);
+
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data, error } = await supabase
+            .from("compras_pedidos")
+            .insert({
+              user_id: profile.id,
+              negocio_id: input.negocio_id,
+              negocio_nome: novaCompra.negocio_nome,
+              fornecedor: novaCompra.fornecedor,
+              itens: novaCompra.itens,
+              valor: novaCompra.valor,
+              data_compra: novaCompra.data_compra,
+              status_entrega: "aguardando",
+              comprovante_url: comprovanteUrl,
+            })
+            .select()
+            .single();
+
+          if (!error && data) {
+            setCompras((prev) =>
+              prev.map((c) =>
+                c.id === novaCompra.id
+                  ? { ...(data as CompraPedido), valor: Number(data.valor) || 0 }
+                  : c
+              )
+            );
+          } else {
+            try {
+              const curr = JSON.parse(
+                localStorage.getItem(STORAGE_KEYS.compras) || "[]"
+              ) as CompraPedido[];
+              localStorage.setItem(
+                STORAGE_KEYS.compras,
+                JSON.stringify([novaCompra, ...curr])
+              );
+            } catch {
+              // ignora
+            }
+          }
+        }
+      }
+
+      if (input.lancarNoFinanceiro && novaCompra.valor > 0) {
+        await adicionarTransacao({
+          tipo: "despesa",
+          titulo: `[${novaCompra.negocio_nome}] ${novaCompra.fornecedor} — ${novaCompra.itens.slice(0, 60)}`,
+          valor: novaCompra.valor,
+          categoria: "Fornecedores",
+          forma_pagamento: "Pix",
+          status: "pago",
+          data_referencia: novaCompra.data_compra,
+          origem: "manual",
+          natureza_custo: "variavel",
+          escopo: "empresa",
+        });
+      }
+    },
+    [adicionarTransacao, modoNuvem, profile.id]
+  );
+
+  const conferirCompra = useCallback(
+    async (
+      id: string,
+      status_entrega: StatusEntrega,
+      observacao_conferencia?: string
+    ) => {
+      const agora = new Date().toISOString();
+      setCompras((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                status_entrega,
+                observacao_conferencia:
+                  observacao_conferencia !== undefined
+                    ? observacao_conferencia
+                    : c.observacao_conferencia,
+                conferido_em: status_entrega === "aguardando" ? null : agora,
+              }
+            : c
+        )
+      );
+
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          await supabase
+            .from("compras_pedidos")
+            .update({
+              status_entrega,
+              observacao_conferencia: observacao_conferencia ?? null,
+              conferido_em: status_entrega === "aguardando" ? null : agora,
+            })
+            .eq("id", id);
+        }
+      }
+    },
+    [modoNuvem]
+  );
+
+  const excluirCompra = useCallback(
+    async (id: string) => {
+      setCompras((prev) => prev.filter((c) => c.id !== id));
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          await supabase.from("compras_pedidos").delete().eq("id", id);
+        }
+      }
+    },
+    [modoNuvem]
+  );
+
   const resetarDemo = useCallback(() => {
     if (modoNuvem) return;
     localStorage.removeItem(STORAGE_KEYS.profile);
     localStorage.removeItem(STORAGE_KEYS.transacoes);
     localStorage.removeItem(STORAGE_KEYS.demandas);
     localStorage.removeItem(STORAGE_KEYS.notas);
+    localStorage.removeItem(STORAGE_KEYS.negocios);
+    localStorage.removeItem(STORAGE_KEYS.compras);
     setProfile(createInitialDemoProfile());
     setTransacoes(createInitialDemoTransacoes());
     setDemandas(createInitialDemoDemandas());
     setNotas(createInitialDemoNotas());
+    setNegocios(createInitialDemoNegocios());
+    setCompras(createInitialDemoCompras());
   }, [modoNuvem]);
 
   return {
@@ -654,6 +965,8 @@ export function useFinanceStore() {
     transacoes,
     demandas,
     notas,
+    negocios,
+    compras,
     loading,
     modoNuvem,
     userEmail,
@@ -662,6 +975,11 @@ export function useFinanceStore() {
     adicionarNota,
     alternarFixarNota,
     excluirNota,
+    adicionarNegocio,
+    excluirNegocio,
+    adicionarCompra,
+    conferirCompra,
+    excluirCompra,
     gerarRecorrentesProximoMes,
     salvarItensVoz,
     darBaixaTransacao,

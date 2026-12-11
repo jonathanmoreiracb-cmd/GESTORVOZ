@@ -97,6 +97,34 @@ export interface NotaExecutiva {
   created_at: string;
 }
 
+export type CorNegocio = "sky" | "emerald" | "amber" | "violet" | "rose";
+export type StatusEntrega = "aguardando" | "conferido" | "divergencia";
+
+export interface Negocio {
+  id: string;
+  user_id: string;
+  nome: string;
+  segmento: string;
+  cor: CorNegocio;
+  created_at: string;
+}
+
+export interface CompraPedido {
+  id: string;
+  user_id: string;
+  negocio_id: string | null;
+  negocio_nome: string;
+  fornecedor: string;
+  itens: string;
+  valor: number;
+  data_compra: string; // YYYY-MM-DD
+  status_entrega: StatusEntrega;
+  observacao_conferencia?: string | null;
+  comprovante_url?: string | null;
+  conferido_em?: string | null;
+  created_at: string;
+}
+
 /**
  * Item retornado pela IA Gemini em /api/processar-voz
  * pronto para revisão inline no Drawer de Confirmação Rápida.
@@ -134,4 +162,4 @@ export interface RespostaConsultaCaixa {
   fonte: "gemini" | "fallback-local";
 }
 
-export type AbaAtiva = "dashboard" | "fluxo" | "contas" | "demandas";
+export type AbaAtiva = "dashboard" | "fluxo" | "contas" | "demandas" | "compras";

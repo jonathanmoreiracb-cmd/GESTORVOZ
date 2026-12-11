@@ -15,6 +15,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  Package,
   Receipt,
   RotateCcw,
   SlidersHorizontal,
@@ -43,6 +44,7 @@ import { DashboardView } from "@/components/DashboardView";
 import { FluxoCaixaView } from "@/components/FluxoCaixaView";
 import { ContasPagarView } from "@/components/ContasPagarView";
 import { DemandasView } from "@/components/DemandasView";
+import { NegociosComprasView } from "@/components/NegociosComprasView";
 import { VoiceRecorderDock } from "@/components/VoiceRecorderDock";
 import { VoiceConfirmDrawer } from "@/components/VoiceConfirmDrawer";
 import { ConsultaCaixaCard } from "@/components/ConsultaCaixaCard";
@@ -490,6 +492,9 @@ export function VoxCFOApp() {
   }
 
   const pendenciasAbertas = demandasFiltradas.filter((d) => !d.concluida).length;
+  const comprasAguardandoCount = store.compras.filter(
+    (c) => c.status_entrega === "aguardando"
+  ).length;
 
   // Enquanto verifica a sessão inicial do Supabase, exibe um splash minimalista
   if (store.loading) {
@@ -620,6 +625,12 @@ export function VoxCFOApp() {
                   id: "contas",
                   label: "Contas & Custos",
                   icon: <Receipt className="h-4 w-4" />,
+                },
+                {
+                  id: "compras",
+                  label: "Negócios & Peças",
+                  icon: <Package className="h-4 w-4" />,
+                  badge: comprasAguardandoCount,
                 },
                 {
                   id: "demandas",
@@ -898,6 +909,43 @@ export function VoxCFOApp() {
                 />
               )}
 
+              {abaAtiva === "compras" && (
+                <NegociosComprasView
+                  negocios={store.negocios}
+                  compras={store.compras}
+                  onAdicionarNegocio={async (input) => {
+                    await store.adicionarNegocio(input);
+                    showToast(`Negócio "${input.nome}" cadastrado.`);
+                  }}
+                  onExcluirNegocio={(id) => {
+                    store.excluirNegocio(id);
+                    showToast("Negócio removido.");
+                  }}
+                  onAdicionarCompra={async (input) => {
+                    await store.adicionarCompra(input);
+                    showToast(
+                      input.lancarNoFinanceiro
+                        ? "Compra salva, lançada no caixa e aguardando chegada."
+                        : "Compra registrada e aguardando chegada."
+                    );
+                  }}
+                  onConferirCompra={(id, status, obs) => {
+                    store.conferirCompra(id, status, obs);
+                    showToast(
+                      status === "conferido"
+                        ? "Chegada conferida com sucesso!"
+                        : status === "divergencia"
+                          ? "Divergência registrada para cobrar o fornecedor."
+                          : "Pedido reaberto como aguardando."
+                    );
+                  }}
+                  onExcluirCompra={(id) => {
+                    store.excluirCompra(id);
+                    showToast("Compra removida.");
+                  }}
+                />
+              )}
+
               {abaAtiva === "demandas" && (
                 <DemandasView
                   demandas={demandasFiltradas}
@@ -1059,6 +1107,25 @@ export function VoxCFOApp() {
               </div>
 
               <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuMobileAberto(false);
+                    setAbaAtiva("compras");
+                  }}
+                  className="touch-manipulation flex w-full items-center justify-between rounded-2xl bg-sky-500/10 px-4 py-3 text-left text-xs font-semibold text-sky-800 transition active:scale-[0.99] dark:bg-sky-500/15 dark:text-sky-200"
+                >
+                  <span className="flex items-center gap-3">
+                    <Package className="h-4 w-4 text-sky-500" />
+                    Negócios, Compras &amp; Peças
+                  </span>
+                  {comprasAguardandoCount > 0 && (
+                    <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {comprasAguardandoCount}
+                    </span>
+                  )}
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {

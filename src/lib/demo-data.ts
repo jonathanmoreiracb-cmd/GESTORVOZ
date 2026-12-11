@@ -1,4 +1,11 @@
-import type { Demanda, NotaExecutiva, Profile, Transacao } from "@/types/finance";
+import type {
+  CompraPedido,
+  Demanda,
+  Negocio,
+  NotaExecutiva,
+  Profile,
+  Transacao,
+} from "@/types/finance";
 import { addDaysISO, getTodayISO } from "@/lib/format";
 
 export function createInitialDemoProfile(): Profile {
@@ -345,6 +352,90 @@ export function createInitialDemoNotas(): NotaExecutiva[] {
       tag: "Reunião",
       escopo: "empresa",
       fixada: false,
+      created_at: now,
+    },
+  ];
+}
+
+export function createInitialDemoNegocios(): Negocio[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: "neg-fitch",
+      user_id: "demo-user",
+      nome: "Fitch Tecnologia",
+      segmento: "Loja iPhone · Angra",
+      cor: "sky",
+      created_at: now,
+    },
+    {
+      id: "neg-assistencia",
+      user_id: "demo-user",
+      nome: "Assistência Técnica",
+      segmento: "Manutenção & Peças",
+      cor: "violet",
+      created_at: now,
+    },
+    {
+      id: "neg-obras",
+      user_id: "demo-user",
+      nome: "Obras & Engenharia",
+      segmento: "Construção",
+      cor: "amber",
+      created_at: now,
+    },
+  ];
+}
+
+export function createInitialDemoCompras(): CompraPedido[] {
+  const hoje = getTodayISO();
+  const d = (offset: number) => addDaysISO(hoje, offset);
+  const now = new Date().toISOString();
+
+  return [
+    {
+      id: "cmp-1",
+      user_id: "demo-user",
+      negocio_id: "neg-assistencia",
+      negocio_nome: "Assistência Técnica",
+      fornecedor: "Distribuidora Tech Parts SP",
+      itens: "5x Tela iPhone 14 Pro OLED + 4x Bateria iPhone 13",
+      valor: 2480,
+      data_compra: d(0),
+      status_entrega: "aguardando",
+      observacao_conferencia: null,
+      comprovante_url: null,
+      conferido_em: null,
+      created_at: now,
+    },
+    {
+      id: "cmp-2",
+      user_id: "demo-user",
+      negocio_id: "neg-assistencia",
+      negocio_nome: "Assistência Técnica",
+      fornecedor: "Ferramentas Microsolda BR",
+      itens: "Estação de retrabalho + insumos de bancada",
+      valor: 1390,
+      data_compra: d(-2),
+      status_entrega: "conferido",
+      observacao_conferencia: "Tudo conferido e na bancada.",
+      comprovante_url: null,
+      conferido_em: now,
+      created_at: now,
+    },
+    {
+      id: "cmp-3",
+      user_id: "demo-user",
+      negocio_id: "neg-fitch",
+      negocio_nome: "Fitch Tecnologia",
+      fornecedor: "Atacado Acessórios Premium",
+      itens: "30x Capas MagSafe + 40x Películas 3D",
+      valor: 1120,
+      data_compra: d(-1),
+      status_entrega: "aguardando",
+      observacao_conferencia: null,
+      comprovante_url: null,
+      conferido_em: null,
       created_at: now,
     },
   ];
