@@ -13,6 +13,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   nome_empresa text not null default 'Minha Empresa',
   saldo_inicial numeric(14, 2) not null default 0,
+  saldo_inicial_pessoal numeric(14, 2) not null default 0,
   created_at timestamptz not null default now()
 );
 
@@ -73,6 +74,7 @@ create table if not exists public.transacoes (
   data_referencia date not null default current_date,
   origem text not null default 'manual' check (origem in ('voz', 'manual')),
   natureza_custo text check (natureza_custo in ('fixo', 'variavel')),
+  escopo text not null default 'empresa' check (escopo in ('empresa', 'pessoal')),
   created_at timestamptz not null default now()
 );
 
@@ -115,6 +117,7 @@ create table if not exists public.demandas (
   prioridade text not null default 'media' check (prioridade in ('alta', 'media', 'baixa')),
   prazo date,
   concluida boolean not null default false,
+  escopo text not null default 'empresa' check (escopo in ('empresa', 'pessoal')),
   created_at timestamptz not null default now()
 );
 

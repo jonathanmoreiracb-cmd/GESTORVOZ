@@ -1,25 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
+  Briefcase,
   CheckCircle2,
   Cloud,
+  Layers,
   Mic,
   Moon,
   RotateCcw,
   SlidersHorizontal,
   Sun,
+  User,
   X,
 } from "lucide-react";
 import type {
   AbaAtiva,
+  EscopoVida,
+  FiltroEscopo,
   ItemExtraidoVoz,
   RespostaConsultaCaixa,
   RespostaProcessarVoz,
 } from "@/types/finance";
-import { getTodayISO } from "@/lib/format";
+import { cn, getTodayISO } from "@/lib/format";
 import { isConsultaFinanceira } from "@/lib/voice-fallback";
 import { useFinanceStore } from "@/hooks/useFinanceStore";
 import { DashboardView } from "@/components/DashboardView";
@@ -38,6 +43,7 @@ export function VoxCFOApp() {
   const store = useFinanceStore();
 
   const [abaAtiva, setAbaAtiva] = useState<AbaAtiva>("dashboard");
+  const [escopoAtivo, setEscopoAtivo] = useState<FiltroEscopo>("empresa");
   const [darkMode, setDarkMode] = useState(false);
   const [processandoVoz, setProcessandoVoz] = useState(false);
   const [modoDemoAtivo, setModoDemoAtivo] = useState(false);
@@ -60,6 +66,7 @@ export function VoxCFOApp() {
   const [guiaAberto, setGuiaAberto] = useState(false);
   const [nomeEmpresaInput, setNomeEmpresaInput] = useState("");
   const [saldoInicialInput, setSaldoInicialInput] = useState("");
+  const [saldoPessoalInput, setSaldoPessoalInput] = useState("");
 
   // Toast estilo pill Apple
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -89,6 +96,31 @@ export function VoxCFOApp() {
     }, 3200);
   }
 
+  const escopoParaCriacao: EscopoVida =
+    escopoAtivo === "pessoal" ? "pessoal" : "empresa";
+
+  const transacoesFiltradas = useMemo(() => {
+    if (escopoAtivo === "geral") return store.transacoes;
+    return store.transacoes.filter(
+      (t) => (t.escopo || "empresa") === escopoAtivo
+    );
+  }, [store.transacoes, escopoAtivo]);
+
+  const demandasFiltradas = useMemo(() => {
+    if (escopoAtivo === "geral") return store.demandas;
+    return store.demandas.filter(
+      (d) => (d.escopo || "empresa") === escopoAtivo
+    );
+  }, [store.demandas, escopoAtivo]);
+
+  const saldoInicialAtivo = useMemo(() => {
+    const emp = store.profile.saldo_inicial || 0;
+    const pes = store.profile.saldo_inicial_pessoal || 0;
+    if (escopoAtivo === "empresa") return emp;
+    if (escopoAtivo === "pessoal") return pes;
+    return emp + pes;
+  }, [store.profile.saldo_inicial, store.profile.saldo_inicial_pessoal, escopoAtivo]);
+
   async function executarConsultaCaixa(pergunta: string) {
     setProcessandoVoz(true);
     try {
@@ -98,9 +130,9 @@ export function VoxCFOApp() {
         body: JSON.stringify({
           pergunta,
           dataAtual: getTodayISO(),
-          saldoInicial: store.profile.saldo_inicial,
-          transacoes: store.transacoes,
-          demandas: store.demandas,
+          saldoInicial: saldoInicialAtivo,
+          transacoes: transacoesFiltradas,
+          demandas: demandasFiltradas,
         }),
       });
       const data = (await res.json()) as RespostaConsultaCaixa & {
@@ -159,6 +191,7 @@ export function VoxCFOApp() {
         body: JSON.stringify({
           texto,
           dataAtual: hoje,
+          escopoAtual: escopoParaCriacao,
         }),
       });
       const data = (await res.json()) as RespostaProcessarVoz & {
@@ -184,6 +217,7 @@ export function VoxCFOApp() {
       const formData = new FormData();
       formData.append("audio", blob, "comando.webm");
       formData.append("dataAtual", getTodayISO());
+      formData.append("escopoAtual", escopoParaCriacao);
 
       const res = await fetch("/api/processar-voz", {
         method: "POST",
@@ -229,18 +263,24 @@ export function VoxCFOApp() {
   function abrirConfig() {
     setNomeEmpresaInput(store.profile.nome_empresa);
     setSaldoInicialInput(String(store.profile.saldo_inicial));
+    setSaldoPessoalInput(String(store.profile.saldo_inicial_pessoal ?? 0));
     setConfigAberto(true);
   }
 
   function salvarConfig(e: React.FormEvent) {
     e.preventDefault();
     const saldo = parseFloat(saldoInicialInput.replace(",", ".")) || 0;
-    store.atualizarEmpresa(nomeEmpresaInput.trim() || "Minha Empresa", saldo);
+    const saldoPessoal = parseFloat(saldoPessoalInput.replace(",", ".")) || 0;
+    store.atualizarEmpresa(
+      nomeEmpresaInput.trim() || "Minha Empresa",
+      saldo,
+      saldoPessoal
+    );
     setConfigAberto(false);
-    showToast("Configurações da empresa atualizadas.");
+    showToast("Configurações atualizadas.");
   }
 
-  const pendenciasAbertas = store.demandas.filter((d) => !d.concluida).length;
+  const pendenciasAbertas = demandasFiltradas.filter((d) => !d.concluida).length;
 
   // Enquanto verifica a sessão inicial do Supabase, exibe um splash minimalista
   if (store.loading) {
@@ -367,7 +407,45 @@ export function VoxCFOApp() {
       </header>
 
       {/* Conteúdo principal */}
-      <main className="mx-auto max-w-2xl px-4 pt-5">
+      <main className="mx-auto max-w-2xl px-4 pt-4">
+        {/* Seletor 1-toque: Empresa | Pessoal | Geral */}
+        <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-black/[0.06] bg-white p-1 shadow-[0_1px_4px_rgba(15,23,42,0.03)] dark:border-white/[0.08] dark:bg-[#121215]">
+          {(
+            [
+              {
+                key: "empresa",
+                label: "Empresa",
+                icon: <Briefcase className="h-3.5 w-3.5" />,
+              },
+              {
+                key: "pessoal",
+                label: "Pessoal",
+                icon: <User className="h-3.5 w-3.5" />,
+              },
+              {
+                key: "geral",
+                label: "Geral",
+                icon: <Layers className="h-3.5 w-3.5" />,
+              },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setEscopoAtivo(item.key)}
+              className={cn(
+                "touch-manipulation inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition",
+                escopoAtivo === item.key
+                  ? "bg-zinc-950 text-white shadow-xs dark:bg-white dark:text-zinc-950"
+                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              )}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+
         <ConsultaCaixaCard
           consulta={consultaAtiva}
           onFechar={() => setConsultaAtiva(null)}
@@ -381,17 +459,19 @@ export function VoxCFOApp() {
         ) : (
           <AnimatePresence mode="wait">
             <motion.div
-              key={abaAtiva}
+              key={`${abaAtiva}-${escopoAtivo}`}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
+              transition={{ duration: 0.16 }}
             >
               {abaAtiva === "dashboard" && (
                 <DashboardView
                   profile={store.profile}
-                  transacoes={store.transacoes}
-                  demandas={store.demandas}
+                  escopoAtivo={escopoAtivo}
+                  saldoInicialAtivo={saldoInicialAtivo}
+                  transacoes={transacoesFiltradas}
+                  demandas={demandasFiltradas}
                   onDarBaixa={handleDarBaixa}
                   onPerguntaRapida={executarConsultaCaixa}
                   onAbrirManual={() => setManualAberto(true)}
@@ -400,7 +480,7 @@ export function VoxCFOApp() {
 
               {abaAtiva === "fluxo" && (
                 <FluxoCaixaView
-                  transacoes={store.transacoes}
+                  transacoes={transacoesFiltradas}
                   onAbrirManual={() => setManualAberto(true)}
                   onDarBaixa={handleDarBaixa}
                   onExcluir={(id) => {
@@ -412,7 +492,7 @@ export function VoxCFOApp() {
 
               {abaAtiva === "contas" && (
                 <ContasPagarView
-                  transacoes={store.transacoes}
+                  transacoes={transacoesFiltradas}
                   onDarBaixa={handleDarBaixa}
                   onAbrirManual={() => setManualAberto(true)}
                 />
@@ -420,9 +500,12 @@ export function VoxCFOApp() {
 
               {abaAtiva === "demandas" && (
                 <DemandasView
-                  demandas={store.demandas}
+                  demandas={demandasFiltradas}
                   onAdicionar={(input) => {
-                    store.adicionarDemanda(input);
+                    store.adicionarDemanda({
+                      ...input,
+                      escopo: escopoParaCriacao,
+                    });
                     showToast("Demanda adicionada.");
                   }}
                   onAlternar={store.alternarDemanda}
@@ -476,6 +559,7 @@ export function VoxCFOApp() {
       {/* Modal de Entrada Manual */}
       <ManualEntryModal
         aberto={manualAberto}
+        escopoPadrao={escopoParaCriacao}
         onFechar={() => setManualAberto(false)}
         onSalvar={(input) => {
           store.adicionarTransacao(input);
@@ -544,17 +628,31 @@ export function VoxCFOApp() {
                     className="w-full rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-zinc-500">
-                    Saldo Inicial em Caixa (R$)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={saldoInicialInput}
-                    onChange={(e) => setSaldoInicialInput(e.target.value)}
-                    className="w-full rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 tabular-nums text-sm font-semibold text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-zinc-500">
+                      Saldo Inicial — Empresa (R$)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={saldoInicialInput}
+                      onChange={(e) => setSaldoInicialInput(e.target.value)}
+                      className="w-full rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 tabular-nums text-sm font-semibold text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-zinc-500">
+                      Saldo Inicial — Pessoal (R$)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={saldoPessoalInput}
+                      onChange={(e) => setSaldoPessoalInput(e.target.value)}
+                      className="w-full rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 tabular-nums text-sm font-semibold text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2">

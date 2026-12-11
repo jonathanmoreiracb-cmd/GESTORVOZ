@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, X } from "lucide-react";
 import {
   CATEGORIAS_FINANCEIRAS,
   FORMAS_PAGAMENTO,
+  type EscopoVida,
   type NaturezaCusto,
   type StatusTransacao,
   type TipoTransacao,
@@ -15,16 +16,19 @@ import { cn, getTodayISO } from "@/lib/format";
 
 interface ManualEntryModalProps {
   aberto: boolean;
+  escopoPadrao?: EscopoVida;
   onFechar: () => void;
   onSalvar: (input: NovaTransacaoInput) => void;
 }
 
 export function ManualEntryModal({
   aberto,
+  escopoPadrao = "empresa",
   onFechar,
   onSalvar,
 }: ManualEntryModalProps) {
   const [tipo, setTipo] = useState<TipoTransacao>("despesa");
+  const [escopo, setEscopo] = useState<EscopoVida>(escopoPadrao);
   const [titulo, setTitulo] = useState("");
   const [valor, setValor] = useState("");
   const [categoria, setCategoria] = useState<string>("Operacional");
@@ -32,6 +36,12 @@ export function ManualEntryModal({
   const [status, setStatus] = useState<StatusTransacao>("pago");
   const [dataReferencia, setDataReferencia] = useState<string>(getTodayISO());
   const [naturezaCusto, setNaturezaCusto] = useState<NaturezaCusto>("variavel");
+
+  useEffect(() => {
+    if (aberto) {
+      setEscopo(escopoPadrao);
+    }
+  }, [aberto, escopoPadrao]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,6 +58,7 @@ export function ManualEntryModal({
       data_referencia: dataReferencia,
       origem: "manual",
       natureza_custo: tipo === "despesa" ? naturezaCusto : null,
+      escopo,
     });
 
     setTitulo("");
@@ -88,23 +99,43 @@ export function ManualEntryModal({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
-              {/* Tipo: Despesa vs Receita */}
-              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-900">
-                {(["despesa", "receita"] as TipoTransacao[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTipo(t)}
-                    className={cn(
-                      "rounded-xl py-2 text-xs font-semibold transition",
-                      tipo === t
-                        ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
-                        : "text-zinc-500 dark:text-zinc-400"
-                    )}
-                  >
-                    {t === "despesa" ? "Despesa / Conta" : "Receita"}
-                  </button>
-                ))}
+              {/* Tipo: Despesa vs Receita + Escopo Empresa vs Pessoal */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-900">
+                  {(["despesa", "receita"] as TipoTransacao[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTipo(t)}
+                      className={cn(
+                        "rounded-xl py-2 text-xs font-semibold transition",
+                        tipo === t
+                          ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      )}
+                    >
+                      {t === "despesa" ? "Despesa" : "Receita"}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-900">
+                  {(["empresa", "pessoal"] as EscopoVida[]).map((e) => (
+                    <button
+                      key={e}
+                      type="button"
+                      onClick={() => setEscopo(e)}
+                      className={cn(
+                        "rounded-xl py-2 text-xs font-semibold transition",
+                        escopo === e
+                          ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      )}
+                    >
+                      {e === "empresa" ? "Empresa" : "Pessoal"}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>

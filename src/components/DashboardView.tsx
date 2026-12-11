@@ -12,7 +12,7 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import type { Demanda, Profile, Transacao } from "@/types/finance";
+import type { Demanda, FiltroEscopo, Profile, Transacao } from "@/types/finance";
 import {
   addDaysISO,
   cn,
@@ -26,6 +26,8 @@ import {
 
 interface DashboardViewProps {
   profile: Profile;
+  escopoAtivo: FiltroEscopo;
+  saldoInicialAtivo: number;
   transacoes: Transacao[];
   demandas: Demanda[];
   onDarBaixa: (id: string) => void;
@@ -33,8 +35,27 @@ interface DashboardViewProps {
   onAbrirManual: () => void;
 }
 
+function getSaudacao(): { saudacao: string; dataFormatada: string } {
+  const agora = new Date();
+  const hora = agora.getHours();
+  const saudacao =
+    hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+  const dataFormatada = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(agora);
+  return {
+    saudacao,
+    dataFormatada:
+      dataFormatada.charAt(0).toUpperCase() + dataFormatada.slice(1),
+  };
+}
+
 export function DashboardView({
   profile,
+  escopoAtivo,
+  saldoInicialAtivo,
   transacoes,
   demandas,
   onDarBaixa,
@@ -50,36 +71,51 @@ export function DashboardView({
     let despesasPagas = 0;
     let aPagar7Dias = 0;
     let aReceberTotal = 0;
+    let aReceber7Dias = 0;
     let receitasMes = 0;
     let despesasMes = 0;
+    let custosFixosMes = 0;
 
     for (const t of transacoes) {
       const val = Number(t.valor) || 0;
       if (t.tipo === "receita") {
         if (t.status === "pago") receitasPagas += val;
-        else aReceberTotal += val;
+        else {
+          aReceberTotal += val;
+          if (t.data_referencia <= em7Dias) aReceber7Dias += val;
+        }
         if (t.data_referencia.startsWith(mesAtual)) receitasMes += val;
       } else {
         if (t.status === "pago") despesasPagas += val;
         if (t.status === "pendente" && t.data_referencia <= em7Dias) {
           aPagar7Dias += val;
         }
-        if (t.data_referencia.startsWith(mesAtual)) despesasMes += val;
+        if (t.data_referencia.startsWith(mesAtual)) {
+          despesasMes += val;
+          if (t.natureza_custo === "fixo") custosFixosMes += val;
+        }
       }
     }
 
-    const saldoAtual = profile.saldo_inicial + receitasPagas - despesasPagas;
+    const saldoAtual = saldoInicialAtivo + receitasPagas - despesasPagas;
     const lucroMes = receitasMes - despesasMes;
+    const baseMensal = custosFixosMes > 0 ? custosFixosMes : despesasMes;
+    const diasFolego =
+      baseMensal > 0 && saldoAtual > 0
+        ? Math.min(999, Math.round((saldoAtual / baseMensal) * 30))
+        : null;
 
     return {
       saldoAtual,
       aPagar7Dias,
       aReceberTotal,
+      aReceber7Dias,
       lucroMes,
       receitasMes,
       despesasMes,
+      diasFolego,
     };
-  }, [transacoes, profile.saldo_inicial, em7Dias, mesAtual]);
+  }, [transacoes, saldoInicialAtivo, em7Dias, mesAtual]);
 
   // Contas vencidas ou vencendo hoje
   const contasUrgentes = useMemo(() => {
@@ -144,8 +180,80 @@ export function DashboardView({
     "Como está meu saldo em caixa?",
   ];
 
+  const { saudacao, dataFormatada } = getSaudacao();
+  const totalUrgente = contasUrgentes.reduce((s, c) => s + Number(c.valor), 0);
+  const prioridadesAlta = demandas.filter(
+    (d) => !d.concluida && (d.prioridade === "alta" || d.prazo === hoje)
+  ).length;
+
+  const labelEscopo =
+    escopoAtivo === "empresa"
+      ? profile.nome_empresa
+      : escopoAtivo === "pessoal"
+        ? "Vida Pessoal"
+        : "Consolidado (Empresa + Pessoal)";
+
   return (
     <div className="space-y-5">
+      {/* Briefing do Dia — Visão Executiva em 15 segundos */}
+      <section className="rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] dark:border-white/[0.08] dark:bg-[#121215]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
+              {dataFormatada} · {labelEscopo}
+            </p>
+            <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-zinc-950 dark:text-white">
+              {saudacao}. Seu resumo de hoje.
+            </h2>
+          </div>
+
+          {metrics.diasFolego !== null && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Fôlego: ~{metrics.diasFolego} dias
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-black/[0.05] pt-3.5 dark:border-white/[0.06]">
+          <div>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+              Crítico hoje
+            </span>
+            <p
+              className={cn(
+                "mt-0.5 tabular-nums text-xs font-semibold sm:text-sm",
+                contasUrgentes.length > 0
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-emerald-600 dark:text-emerald-400"
+              )}
+            >
+              {contasUrgentes.length > 0
+                ? formatBRLCompact(totalUrgente)
+                : "Tudo em dia"}
+            </p>
+          </div>
+          <div>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+              Entra em 7d
+            </span>
+            <p className="mt-0.5 tabular-nums text-xs font-semibold text-zinc-900 dark:text-zinc-100 sm:text-sm">
+              {formatBRLCompact(metrics.aReceber7Dias)}
+            </p>
+          </div>
+          <div>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+              Prioridades
+            </span>
+            <p className="mt-0.5 tabular-nums text-xs font-semibold text-zinc-900 dark:text-zinc-100 sm:text-sm">
+              {prioridadesAlta === 0
+                ? `${demandasAbertas} aberta(s)`
+                : `${prioridadesAlta} urgente(s)`}
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Banner discreto de urgência (contas atrasadas ou vencendo hoje) */}
       {contasUrgentes.length > 0 && (
         <motion.section

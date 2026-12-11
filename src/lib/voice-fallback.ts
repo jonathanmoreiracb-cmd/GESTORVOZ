@@ -1,5 +1,6 @@
 import type {
   Demanda,
+  EscopoVida,
   ItemExtraidoVoz,
   NaturezaCusto,
   PrioridadeDemanda,
@@ -195,13 +196,58 @@ function capitalize(str: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+function detectEscopo(
+  segment: string,
+  escopoPadrao: EscopoVida
+): EscopoVida {
+  const lower = segment.toLowerCase();
+  const pessoais = [
+    "pessoal",
+    "mercado",
+    "supermercado",
+    "restaurante",
+    "jantar",
+    "almoço",
+    "academia",
+    "médico",
+    "medico",
+    "farmácia",
+    "farmacia",
+    "escola",
+    "família",
+    "familia",
+    "viagem",
+    "lazer",
+    "casa",
+  ];
+  const empresariais = [
+    "empresa",
+    "fornecedor",
+    "cliente",
+    "nota fiscal",
+    "imposto",
+    "das",
+    "folha",
+    "funcionário",
+    "marketing",
+    "ads",
+    "venda",
+    "vendi",
+  ];
+
+  if (pessoais.some((k) => lower.includes(k))) return "pessoal";
+  if (empresariais.some((k) => lower.includes(k))) return "empresa";
+  return escopoPadrao;
+}
+
 /**
  * Parser local inteligente em PT-BR usado apenas como fallback
  * quando GEMINI_API_KEY não está configurada.
  */
 export function parseVoiceFallback(
   texto: string,
-  baseISO: string = getTodayISO()
+  baseISO: string = getTodayISO(),
+  escopoPadrao: EscopoVida = "empresa"
 ): RespostaProcessarVoz {
   const clean = texto.trim();
   if (isConsultaFinanceira(clean)) {
@@ -302,6 +348,7 @@ export function parseVoiceFallback(
       forma_pagamento: forma,
       natureza_custo: intencao === "despesa" || intencao === "conta_pagar" ? natureza_custo : undefined,
       prioridade: intencao === "demanda" ? prioridade : undefined,
+      escopo: detectEscopo(seg, escopoPadrao),
     };
   });
 

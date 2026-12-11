@@ -6,6 +6,7 @@ import { Check, Loader2, Sparkles, Trash2, X } from "lucide-react";
 import {
   CATEGORIAS_FINANCEIRAS,
   FORMAS_PAGAMENTO,
+  type EscopoVida,
   type IntencaoVozTipo,
   type ItemExtraidoVoz,
 } from "@/types/finance";
@@ -160,23 +161,48 @@ export function VoiceConfirmDrawer({
                       className="rounded-2xl border border-black/[0.07] bg-zinc-50/70 p-3.5 dark:border-white/[0.08] dark:bg-zinc-900/60"
                     >
                       <div className="mb-2.5 flex items-center justify-between gap-2">
-                        <select
-                          value={item.intencao}
-                          onChange={(e) =>
-                            updateItem(item.tempId, {
-                              intencao: e.target.value as IntencaoVozTipo,
-                            })
-                          }
-                          className={cn(
-                            "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold focus:outline-none",
-                            meta.badgeClass
-                          )}
-                        >
-                          <option value="receita">Receita</option>
-                          <option value="despesa">Despesa</option>
-                          <option value="conta_pagar">Conta a Pagar</option>
-                          <option value="demanda">Demanda</option>
-                        </select>
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={item.intencao}
+                            onChange={(e) =>
+                              updateItem(item.tempId, {
+                                intencao: e.target.value as IntencaoVozTipo,
+                              })
+                            }
+                            className={cn(
+                              "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold focus:outline-none",
+                              meta.badgeClass
+                            )}
+                          >
+                            <option value="receita">Receita</option>
+                            <option value="despesa">Despesa</option>
+                            <option value="conta_pagar">Conta a Pagar</option>
+                            <option value="demanda">Demanda</option>
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateItem(item.tempId, {
+                                escopo:
+                                  (item.escopo || "empresa") === "empresa"
+                                    ? "pessoal"
+                                    : "empresa",
+                              })
+                            }
+                            className={cn(
+                              "rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition",
+                              (item.escopo || "empresa") === "pessoal"
+                                ? "border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                                : "border-black/10 bg-white text-zinc-600 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300"
+                            )}
+                            title="Toque para alternar entre Empresa e Pessoal"
+                          >
+                            {(item.escopo || "empresa") === "pessoal"
+                              ? "Pessoal"
+                              : "Empresa"}
+                          </button>
+                        </div>
 
                         <button
                           type="button"

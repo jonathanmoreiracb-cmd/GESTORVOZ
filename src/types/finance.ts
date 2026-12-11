@@ -3,6 +3,8 @@ export type StatusTransacao = "pago" | "pendente";
 export type OrigemRegistro = "voz" | "manual";
 export type NaturezaCusto = "fixo" | "variavel";
 export type PrioridadeDemanda = "alta" | "media" | "baixa";
+export type EscopoVida = "empresa" | "pessoal";
+export type FiltroEscopo = "empresa" | "pessoal" | "geral";
 
 export type IntencaoVozTipo = "receita" | "despesa" | "conta_pagar" | "demanda";
 
@@ -25,6 +27,12 @@ export const CATEGORIAS_FINANCEIRAS = [
   "Marketing",
   "Operacional",
   "Financeiro",
+  "Moradia",
+  "Alimentação",
+  "Saúde",
+  "Lazer",
+  "Educação",
+  "Investimentos",
   "Outros",
 ] as const;
 
@@ -41,6 +49,7 @@ export interface Profile {
   id: string;
   nome_empresa: string;
   saldo_inicial: number;
+  saldo_inicial_pessoal?: number;
   created_at: string;
 }
 
@@ -56,6 +65,7 @@ export interface Transacao {
   data_referencia: string; // YYYY-MM-DD
   origem: OrigemRegistro;
   natureza_custo?: NaturezaCusto | null;
+  escopo?: EscopoVida;
   created_at: string;
 }
 
@@ -66,6 +76,7 @@ export interface Demanda {
   prioridade: PrioridadeDemanda;
   prazo: string | null; // YYYY-MM-DD | null
   concluida: boolean;
+  escopo?: EscopoVida;
   created_at: string;
 }
 
@@ -84,6 +95,7 @@ export interface ItemExtraidoVoz {
   forma_pagamento: string;
   natureza_custo?: NaturezaCusto;
   prioridade?: PrioridadeDemanda;
+  escopo?: EscopoVida;
 }
 
 export interface RespostaProcessarVoz {

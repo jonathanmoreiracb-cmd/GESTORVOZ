@@ -24,21 +24,25 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-function buildSystemPrompt(dataAtualISO: string): string {
+function buildSystemPrompt(
+  dataAtualISO: string,
+  escopoPadrao: "empresa" | "pessoal"
+): string {
   const [y, m, d] = dataAtualISO.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   const diaSemana = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
   }).format(dt);
 
-  return `Motor financeiro do GestorVoz (PT-BR). Hoje: ${dataAtualISO} (${diaSemana}).
+  return `Motor financeiro do GestorVoz (PT-BR). Hoje: ${dataAtualISO} (${diaSemana}). Contexto ativo na tela: "${escopoPadrao}".
 Se receber áudio, transcreva fielmente em PT-BR no campo "transcricao" (corrigindo ruídos de ditado como "pics"->"Pix", valores falados por extenso para números exatos).
 Se for pergunta sobre caixa/gastos/vencimentos -> modo="consulta", itens=[].
 Se for comando -> modo="comando", extraia todos os itens em "itens":
 - intencao: "receita" | "despesa" | "conta_pagar" (futuro) | "demanda" (tarefa sem valor)
+- escopo: "empresa" | "pessoal" (se mencionar mercado, academia, escola, jantar, médico, família, pessoal -> "pessoal"; se mencionar fornecedor, cliente, imposto, folha, venda, empresa -> "empresa"; caso contrário use "${escopoPadrao}")
 - titulo: curto, limpo e executivo (sem repetir o valor nem a data)
 - valor: numero BRL preciso (null se demanda sem valor)
-- categoria: "Vendas"|"Serviços"|"Fornecedores"|"Impostos"|"Folha"|"Aluguel & Estrutura"|"Sistemas & Assinaturas"|"Marketing"|"Operacional"|"Financeiro"|"Outros"
+- categoria: "Vendas"|"Serviços"|"Fornecedores"|"Impostos"|"Folha"|"Aluguel & Estrutura"|"Sistemas & Assinaturas"|"Marketing"|"Operacional"|"Financeiro"|"Moradia"|"Alimentação"|"Saúde"|"Lazer"|"Educação"|"Investimentos"|"Outros"
 - status: "pago"|"pendente"|"atrasado"
 - data_vencimento: YYYY-MM-DD resolvendo hoje/ontem/amanhã/dia da semana/dia N
 - forma_pagamento: "Pix"|"Cartão de Crédito"|"Cartão de Débito"|"Boleto"|"Dinheiro"|"Transferência"
@@ -89,6 +93,10 @@ const RESPONSE_SCHEMA = {
             enum: ["alta", "media", "baixa"],
             nullable: true,
           },
+          escopo: {
+            type: Type.STRING,
+            enum: ["empresa", "pessoal"],
+          },
         },
         required: [
           "intencao",
@@ -97,6 +105,7 @@ const RESPONSE_SCHEMA = {
           "status",
           "data_vencimento",
           "forma_pagamento",
+          "escopo",
         ],
       },
     },
@@ -109,6 +118,7 @@ export async function POST(request: Request) {
     const contentType = request.headers.get("content-type") || "";
     let texto = "";
     let dataAtual = getTodayISO();
+    let escopoAtual: "empresa" | "pessoal" = "empresa";
     let audioBase64: string | null = null;
     let audioMimeType = "audio/webm";
 
@@ -117,9 +127,13 @@ export async function POST(request: Request) {
       const file = formData.get("audio");
       const dateField = formData.get("dataAtual");
       const textField = formData.get("texto");
+      const escopoField = formData.get("escopoAtual");
 
       if (typeof dateField === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateField)) {
         dataAtual = dateField;
+      }
+      if (escopoField === "pessoal" || escopoField === "empresa") {
+        escopoAtual = escopoField;
       }
       if (typeof textField === "string") {
         texto = textField.trim();
@@ -133,10 +147,14 @@ export async function POST(request: Request) {
       const body = (await request.json()) as {
         texto?: string;
         dataAtual?: string;
+        escopoAtual?: "empresa" | "pessoal";
       };
       texto = (body.texto || "").trim();
       if (body.dataAtual && /^\d{4}-\d{2}-\d{2}$/.test(body.dataAtual)) {
         dataAtual = body.dataAtual;
+      }
+      if (body.escopoAtual === "pessoal" || body.escopoAtual === "empresa") {
+        escopoAtual = body.escopoAtual;
       }
     }
 
@@ -158,7 +176,7 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      return NextResponse.json(parseVoiceFallback(texto, dataAtual));
+      return NextResponse.json(parseVoiceFallback(texto, dataAtual, escopoAtual));
     }
 
     const ai = new GoogleGenAI({ apiKey });
@@ -194,7 +212,7 @@ export async function POST(request: Request) {
             model,
             contents: [{ role: "user", parts }],
             config: {
-              systemInstruction: buildSystemPrompt(dataAtual),
+              systemInstruction: buildSystemPrompt(dataAtual, escopoAtual),
               responseMimeType: "application/json",
               responseSchema: RESPONSE_SCHEMA,
               temperature: 0.1,
@@ -220,7 +238,7 @@ export async function POST(request: Request) {
           "[/api/processar-voz] Usando fallback local devido a instabilidade da API Gemini:",
           lastError
         );
-        return NextResponse.json(parseVoiceFallback(texto, dataAtual));
+        return NextResponse.json(parseVoiceFallback(texto, dataAtual, escopoAtual));
       }
       throw lastError ?? new Error("Resposta vazia do modelo Gemini.");
     }

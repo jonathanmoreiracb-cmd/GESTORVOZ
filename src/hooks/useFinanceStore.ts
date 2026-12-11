@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
   Demanda,
+  EscopoVida,
   ItemExtraidoVoz,
   NaturezaCusto,
   PrioridadeDemanda,
@@ -37,12 +38,14 @@ export interface NovaTransacaoInput {
   data_referencia: string;
   origem: "voz" | "manual";
   natureza_custo?: NaturezaCusto | null;
+  escopo?: EscopoVida;
 }
 
 export interface NovaDemandaInput {
   titulo: string;
   prioridade: PrioridadeDemanda;
   prazo: string | null;
+  escopo?: EscopoVida;
 }
 
 export function useFinanceStore() {
@@ -115,6 +118,10 @@ export function useFinanceStore() {
         setProfile({
           ...(profileRes.data as Profile),
           saldo_inicial: Number(profileRes.data.saldo_inicial) || 0,
+          saldo_inicial_pessoal:
+            Number(
+              (profileRes.data as Profile).saldo_inicial_pessoal
+            ) || 0,
         });
       } else {
         setProfile({
@@ -122,6 +129,7 @@ export function useFinanceStore() {
           nome_empresa:
             (user.user_metadata?.nome_empresa as string) || "Minha Empresa",
           saldo_inicial: 0,
+          saldo_inicial_pessoal: 0,
           created_at: new Date().toISOString(),
         });
       }
@@ -130,9 +138,15 @@ export function useFinanceStore() {
         ((txRes.data as Transacao[]) || []).map((t) => ({
           ...t,
           valor: Number(t.valor),
+          escopo: t.escopo || "empresa",
         }))
       );
-      setDemandas((demRes.data as Demanda[]) || []);
+      setDemandas(
+        ((demRes.data as Demanda[]) || []).map((d) => ({
+          ...d,
+          escopo: d.escopo || "empresa",
+        }))
+      );
     } catch {
       loadLocal();
     } finally {
@@ -179,6 +193,7 @@ export function useFinanceStore() {
         id: crypto.randomUUID ? crypto.randomUUID() : `tx-${Date.now()}`,
         user_id: profile.id,
         ...input,
+        escopo: input.escopo || "empresa",
         created_at: new Date().toISOString(),
       };
 
@@ -187,28 +202,44 @@ export function useFinanceStore() {
       if (modoNuvem) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const { data } = await supabase
+          const basePayload = {
+            user_id: profile.id,
+            tipo: input.tipo,
+            titulo: input.titulo,
+            valor: input.valor,
+            categoria: input.categoria,
+            forma_pagamento: input.forma_pagamento,
+            status: input.status,
+            data_referencia: input.data_referencia,
+            origem: input.origem,
+            natureza_custo: input.natureza_custo ?? null,
+          };
+
+          let { data, error } = await supabase
             .from("transacoes")
-            .insert({
-              user_id: profile.id,
-              tipo: input.tipo,
-              titulo: input.titulo,
-              valor: input.valor,
-              categoria: input.categoria,
-              forma_pagamento: input.forma_pagamento,
-              status: input.status,
-              data_referencia: input.data_referencia,
-              origem: input.origem,
-              natureza_custo: input.natureza_custo ?? null,
-            })
+            .insert({ ...basePayload, escopo: input.escopo || "empresa" })
             .select()
             .single();
+
+          // Fallback seguro caso a migração da coluna escopo ainda não tenha sido aplicada no banco
+          if (error) {
+            const retry = await supabase
+              .from("transacoes")
+              .insert(basePayload)
+              .select()
+              .single();
+            data = retry.data;
+          }
 
           if (data) {
             setTransacoes((prev) =>
               prev.map((t) =>
                 t.id === novoRegistro.id
-                  ? { ...(data as Transacao), valor: Number(data.valor) }
+                  ? {
+                      ...(data as Transacao),
+                      valor: Number(data.valor),
+                      escopo: (data as Transacao).escopo || input.escopo || "empresa",
+                    }
                   : t
               )
             );
@@ -228,6 +259,7 @@ export function useFinanceStore() {
         prioridade: input.prioridade,
         prazo: input.prazo,
         concluida: false,
+        escopo: input.escopo || "empresa",
         created_at: new Date().toISOString(),
       };
 
@@ -236,22 +268,38 @@ export function useFinanceStore() {
       if (modoNuvem) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const { data } = await supabase
+          const basePayload = {
+            user_id: profile.id,
+            titulo: input.titulo,
+            prioridade: input.prioridade,
+            prazo: input.prazo,
+            concluida: false,
+          };
+
+          let { data, error } = await supabase
             .from("demandas")
-            .insert({
-              user_id: profile.id,
-              titulo: input.titulo,
-              prioridade: input.prioridade,
-              prazo: input.prazo,
-              concluida: false,
-            })
+            .insert({ ...basePayload, escopo: input.escopo || "empresa" })
             .select()
             .single();
+
+          if (error) {
+            const retry = await supabase
+              .from("demandas")
+              .insert(basePayload)
+              .select()
+              .single();
+            data = retry.data;
+          }
 
           if (data) {
             setDemandas((prev) =>
               prev.map((d) =>
-                d.id === novaDemanda.id ? (data as Demanda) : d
+                d.id === novaDemanda.id
+                  ? {
+                      ...(data as Demanda),
+                      escopo: (data as Demanda).escopo || input.escopo || "empresa",
+                    }
+                  : d
               )
             );
           }
@@ -264,11 +312,13 @@ export function useFinanceStore() {
   const salvarItensVoz = useCallback(
     async (itens: ItemExtraidoVoz[]) => {
       for (const item of itens) {
+        const escopoItem: EscopoVida = item.escopo || "empresa";
         if (item.intencao === "demanda") {
           await adicionarDemanda({
             titulo: item.titulo,
             prioridade: item.prioridade ?? "media",
             prazo: item.data_vencimento || null,
+            escopo: escopoItem,
           });
         } else {
           const tipo: TipoTransacao =
@@ -286,6 +336,7 @@ export function useFinanceStore() {
             origem: "voz",
             natureza_custo:
               tipo === "despesa" ? (item.natureza_custo ?? "variavel") : null,
+            escopo: escopoItem,
           });
         }
       }
@@ -365,15 +416,35 @@ export function useFinanceStore() {
   );
 
   const atualizarEmpresa = useCallback(
-    async (nome_empresa: string, saldo_inicial: number) => {
-      setProfile((prev) => ({ ...prev, nome_empresa, saldo_inicial }));
+    async (
+      nome_empresa: string,
+      saldo_inicial: number,
+      saldo_inicial_pessoal?: number
+    ) => {
+      setProfile((prev) => ({
+        ...prev,
+        nome_empresa,
+        saldo_inicial,
+        saldo_inicial_pessoal:
+          saldo_inicial_pessoal ?? prev.saldo_inicial_pessoal ?? 0,
+      }));
       if (modoNuvem) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          await supabase
+          const { error } = await supabase
             .from("profiles")
-            .update({ nome_empresa, saldo_inicial })
+            .update({
+              nome_empresa,
+              saldo_inicial,
+              saldo_inicial_pessoal: saldo_inicial_pessoal ?? 0,
+            })
             .eq("id", profile.id);
+          if (error) {
+            await supabase
+              .from("profiles")
+              .update({ nome_empresa, saldo_inicial })
+              .eq("id", profile.id);
+          }
         }
       }
     },
