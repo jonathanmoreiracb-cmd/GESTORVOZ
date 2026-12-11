@@ -3,15 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeftRight,
   BookOpen,
   Briefcase,
   Camera,
   CheckCircle2,
+  CheckSquare,
   Cloud,
   Layers,
-  Mic,
+  LayoutDashboard,
   Moon,
   Newspaper,
+  Receipt,
   RotateCcw,
   SlidersHorizontal,
   Sun,
@@ -432,7 +435,7 @@ export function VoxCFOApp() {
   }
 
   return (
-    <div className="min-h-screen pb-32">
+    <div className="min-h-screen pb-32 lg:flex lg:pb-12">
       {/* Toast flutuante */}
       <AnimatePresence>
         {toastMsg && (
@@ -442,155 +445,344 @@ export function VoxCFOApp() {
             exit={{ opacity: 0, y: -20, scale: 0.96 }}
             className="fixed inset-x-0 top-4 z-50 mx-auto flex w-fit max-w-[92vw] items-center gap-2 rounded-full bg-zinc-950 px-4 py-2.5 text-xs font-medium text-white shadow-xl dark:bg-white dark:text-zinc-950"
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 dark:text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-sky-400 dark:text-sky-600" />
             <span>{toastMsg}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Header minimalista */}
-      <header className="sticky top-0 z-20 border-b border-black/[0.05] bg-[#f5f5f7]/85 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[#09090b]/85">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
+      {/* Input global da câmera (usado no mobile e desktop) */}
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleLerDocumentoFoto}
+        className="hidden"
+      />
+
+      {/* Sidebar Fixa Desktop (estilo macOS / Apple Executive) */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-black/[0.06] lg:bg-white/80 lg:px-4 lg:py-5 lg:backdrop-blur-xl dark:lg:border-white/[0.07] dark:lg:bg-[#0d0d10]/90">
+        <div className="space-y-6">
+          {/* Marca */}
+          <div className="flex items-center gap-3 px-1">
             <img
               src="/apple-touch-icon.png"
               alt="GestorVoz"
-              className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+              className="h-10 w-10 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-black/10 dark:ring-white/15"
             />
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">
-                  GestorVoz
-                </h1>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (store.modoNuvem) {
-                      setAuthAberto(true);
-                    } else {
-                      setModoDemoAtivo(false);
-                    }
-                  }}
-                  className="touch-manipulation inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-[11px] font-medium text-zinc-700 transition active:scale-95 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                >
-                  <Cloud
-                    className={
-                      store.modoNuvem
-                        ? "h-3 w-3 text-emerald-500"
-                        : "h-3 w-3"
-                    }
-                  />
-                  {store.modoNuvem ? "Conta" : "Fazer login"}
-                </button>
-              </div>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">
+                GestorVoz
+              </h1>
+              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                 {store.profile.nome_empresa}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleLerDocumentoFoto}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              aria-label="Ler boleto ou nota fiscal pela câmera"
-              title="Ler boleto ou nota fiscal pela câmera"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              <Camera className="h-4 w-4" />
-            </button>
+          {/* Seletor de Contexto na Sidebar */}
+          <div className="grid grid-cols-3 gap-1 rounded-2xl bg-zinc-100/90 p-1 dark:bg-zinc-900">
+            {(
+              [
+                { key: "empresa", label: "Empresa" },
+                { key: "pessoal", label: "Pessoal" },
+                { key: "geral", label: "Geral" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setEscopoAtivo(item.key)}
+                className={cn(
+                  "rounded-xl py-1.5 text-[11px] font-semibold transition",
+                  escopoAtivo === item.key
+                    ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
+                    : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Navegação Principal */}
+          <nav className="space-y-1">
+            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              Gestão
+            </p>
+            {(
+              [
+                {
+                  id: "dashboard",
+                  label: "Início",
+                  icon: <LayoutDashboard className="h-4 w-4" />,
+                },
+                {
+                  id: "fluxo",
+                  label: "Fluxo de Caixa",
+                  icon: <ArrowLeftRight className="h-4 w-4" />,
+                },
+                {
+                  id: "contas",
+                  label: "Contas & Custos",
+                  icon: <Receipt className="h-4 w-4" />,
+                },
+                {
+                  id: "demandas",
+                  label: "Demandas & Notas",
+                  icon: <CheckSquare className="h-4 w-4" />,
+                  badge: pendenciasAbertas,
+                },
+              ] as const
+            ).map((nav) => {
+              const ativo = abaAtiva === nav.id;
+              return (
+                <button
+                  key={nav.id}
+                  type="button"
+                  onClick={() => setAbaAtiva(nav.id)}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-2xl px-3 py-2.5 text-xs font-semibold transition",
+                    ativo
+                      ? "bg-sky-500/12 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
+                      : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100"
+                  )}
+                >
+                  <span className="flex items-center gap-2.5">
+                    {nav.icon}
+                    {nav.label}
+                  </span>
+                  {"badge" in nav && nav.badge > 0 && (
+                    <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                      {nav.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Ferramentas Rápidas */}
+          <div className="space-y-1">
+            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              Ferramentas
+            </p>
             <button
               type="button"
               onClick={() => {
                 setRadarAberto(true);
                 if (!radarDados) carregarRadar();
               }}
-              aria-label="Radar Executivo"
-              title="Radar Executivo (Notícias & Mercado)"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100"
             >
-              <Newspaper className="h-4 w-4" />
+              <Newspaper className="h-4 w-4 text-sky-500" />
+              Radar Executivo
+            </button>
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100"
+            >
+              <Camera className="h-4 w-4 text-sky-500" />
+              Ler Boleto / NF
             </button>
             <button
               type="button"
               onClick={() => setGuiaAberto(true)}
-              aria-label="Manual de uso"
-              title="Manual de uso"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100"
             >
-              <BookOpen className="h-4 w-4" />
+              <BookOpen className="h-4 w-4 text-zinc-400" />
+              Manual Rápido
             </button>
+          </div>
+        </div>
+
+        {/* Rodapé da Sidebar */}
+        <div className="space-y-2 border-t border-black/[0.06] pt-4 dark:border-white/[0.07]">
+          <button
+            type="button"
+            onClick={() => {
+              if (store.modoNuvem) setAuthAberto(true);
+              else setModoDemoAtivo(false);
+            }}
+            className="flex w-full items-center justify-between rounded-2xl border border-black/[0.06] bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.07] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Cloud
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  store.modoNuvem ? "text-emerald-500" : "text-sky-500"
+                )}
+              />
+              <span className="truncate">
+                {store.modoNuvem ? store.userEmail || "Conectado" : "Fazer login"}
+              </span>
+            </span>
+          </button>
+
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={abrirConfig}
-              aria-label="Configurações da empresa"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/[0.06] bg-white py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              <SlidersHorizontal className="h-4 w-4" />
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Ajustes
             </button>
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Alternar tema claro ou escuro"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              aria-label="Alternar tema"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               {darkMode ? (
-                <Sun className="h-4 w-4" />
+                <Sun className="h-3.5 w-3.5" />
               ) : (
-                <Moon className="h-4 w-4" />
+                <Moon className="h-3.5 w-3.5" />
               )}
             </button>
           </div>
         </div>
-      </header>
+      </aside>
 
-      {/* Conteúdo principal */}
-      <main className="mx-auto max-w-2xl px-4 pt-4">
-        {/* Seletor 1-toque: Empresa | Pessoal | Geral */}
-        <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-black/[0.06] bg-white p-1 shadow-[0_1px_4px_rgba(15,23,42,0.03)] dark:border-white/[0.08] dark:bg-[#121215]">
-          {(
-            [
-              {
-                key: "empresa",
-                label: "Empresa",
-                icon: <Briefcase className="h-3.5 w-3.5" />,
-              },
-              {
-                key: "pessoal",
-                label: "Pessoal",
-                icon: <User className="h-3.5 w-3.5" />,
-              },
-              {
-                key: "geral",
-                label: "Geral",
-                icon: <Layers className="h-3.5 w-3.5" />,
-              },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setEscopoAtivo(item.key)}
-              className={cn(
-                "touch-manipulation inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition",
-                escopoAtivo === item.key
-                  ? "bg-zinc-950 text-white shadow-xs dark:bg-white dark:text-zinc-950"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              )}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
+      {/* Coluna de Conteúdo Principal (Widescreen no Desktop, Mobile-First no Celular) */}
+      <div className="flex-1 min-w-0">
+        {/* Header Mobile (oculto no Desktop pois a Sidebar assume) */}
+        <header className="sticky top-0 z-20 border-b border-black/[0.05] bg-[#f5f5f7]/85 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[#09090b]/85 lg:hidden">
+          <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3.5">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/apple-touch-icon.png"
+                alt="GestorVoz"
+                className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+              />
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">
+                    GestorVoz
+                  </h1>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (store.modoNuvem) {
+                        setAuthAberto(true);
+                      } else {
+                        setModoDemoAtivo(false);
+                      }
+                    }}
+                    className="touch-manipulation inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-[11px] font-medium text-zinc-700 transition active:scale-95 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <Cloud
+                      className={
+                        store.modoNuvem
+                          ? "h-3 w-3 text-emerald-500"
+                          : "h-3 w-3 text-sky-500"
+                      }
+                    />
+                    {store.modoNuvem ? "Conta" : "Fazer login"}
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {store.profile.nome_empresa}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                aria-label="Ler boleto ou nota fiscal pela câmera"
+                title="Ler boleto ou nota fiscal pela câmera"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRadarAberto(true);
+                  if (!radarDados) carregarRadar();
+                }}
+                aria-label="Radar Executivo"
+                title="Radar Executivo (Notícias & Mercado)"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                <Newspaper className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuiaAberto(true)}
+                aria-label="Manual de uso"
+                title="Manual de uso"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                <BookOpen className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={abrirConfig}
+                aria-label="Configurações da empresa"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Alternar tema claro ou escuro"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                {darkMode ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Conteúdo principal — Widescreen (max-w-7xl) no Desktop */}
+        <main className="mx-auto w-full max-w-2xl px-4 pt-4 lg:max-w-7xl lg:px-8 lg:pt-7">
+          {/* Seletor 1-toque Mobile: Empresa | Pessoal | Geral (no desktop fica na Sidebar) */}
+          <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-black/[0.06] bg-white p-1 shadow-[0_1px_4px_rgba(15,23,42,0.03)] dark:border-white/[0.08] dark:bg-[#121215] lg:hidden">
+            {(
+              [
+                {
+                  key: "empresa",
+                  label: "Empresa",
+                  icon: <Briefcase className="h-3.5 w-3.5" />,
+                },
+                {
+                  key: "pessoal",
+                  label: "Pessoal",
+                  icon: <User className="h-3.5 w-3.5" />,
+                },
+                {
+                  key: "geral",
+                  label: "Geral",
+                  icon: <Layers className="h-3.5 w-3.5" />,
+                },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setEscopoAtivo(item.key)}
+                className={cn(
+                  "touch-manipulation inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition",
+                  escopoAtivo === item.key
+                    ? "bg-zinc-950 text-white shadow-xs dark:bg-white dark:text-zinc-950"
+                    : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                )}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
 
         <ConsultaCaixaCard
           consulta={consultaAtiva}
@@ -693,7 +885,8 @@ export function VoxCFOApp() {
             </motion.div>
           </AnimatePresence>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Dock Inferior com Botão Central de Voz */}
       <VoiceRecorderDock

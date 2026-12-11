@@ -181,10 +181,13 @@ export function LandingAuthScreen({
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] text-zinc-950 dark:bg-[#09090b] dark:text-white">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#f5f5f7] text-zinc-950 dark:bg-[#09090b] dark:text-white">
+      {/* Glow azul-safira bem suave inspirado na logo */}
+      <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-sky-500/[0.09] blur-[120px] dark:bg-sky-500/[0.12]" />
+
       {/* Navbar minimalista estilo Apple */}
       <header className="sticky top-0 z-20 border-b border-black/[0.05] bg-[#f5f5f7]/80 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[#09090b]/80">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 lg:px-8">
           <div className="flex items-center gap-2.5">
             <img
               src="/apple-touch-icon.png"
@@ -234,7 +237,7 @@ export function LandingAuthScreen({
       </header>
 
       {/* Hero + Card de Login em foco total */}
-      <main className="mx-auto max-w-5xl px-5 pb-24 pt-10 sm:pt-16">
+      <main className="relative mx-auto max-w-6xl px-5 pb-24 pt-10 sm:pt-16 lg:px-8">
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Coluna Editorial (Mensagem curta de impacto) */}
           <motion.div
@@ -243,8 +246,8 @@ export function LandingAuthScreen({
             transition={{ duration: 0.45 }}
             className="space-y-6 lg:col-span-7"
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-black/[0.07] bg-white px-3 py-1 text-[11px] font-medium tracking-wide text-zinc-600 dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/20 bg-white/90 px-3 py-1 text-[11px] font-semibold tracking-wide text-sky-700 dark:border-sky-400/20 dark:bg-[#121215] dark:text-sky-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
               CFO INTELIGENTE POR VOZ
             </div>
 
@@ -423,7 +426,7 @@ export function LandingAuthScreen({
                 <button
                   type="submit"
                   disabled={carregando || !supabaseDisponivel}
-                  className="touch-manipulation inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 py-3.5 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                  className="touch-manipulation inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(37,99,235,0.28)] transition active:scale-[0.98] disabled:opacity-50 hover:brightness-110"
                 >
                   {carregando ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

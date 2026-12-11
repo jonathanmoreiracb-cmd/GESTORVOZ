@@ -583,10 +583,10 @@ export function VoiceRecorderDock({
         )}
       </AnimatePresence>
 
-      {/* Dock Inferior Fixo */}
+      {/* Dock Inferior Fixo (mobile/tablet; no desktop fica apenas o botão flutuante de voz) */}
       <nav
         aria-label="Navegação principal"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-white/85 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#0e0e11]/85"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-white/85 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#0e0e11]/85 lg:hidden"
       >
         <div className="mx-auto flex max-w-xl items-center justify-between px-3 pt-2">
           {/* Esquerda */}
@@ -628,10 +628,10 @@ export function VoiceRecorderDock({
                 gravando ? "Parar gravação de voz" : "Iniciar comando de voz"
               }
               className={cn(
-                "touch-manipulation relative flex h-16 w-16 items-center justify-center rounded-full shadow-[0_12px_30px_rgba(15,23,42,0.28)] ring-4 ring-[#f5f5f7] transition-colors dark:ring-[#09090b]",
+                "touch-manipulation relative flex h-16 w-16 items-center justify-center rounded-full shadow-[0_12px_30px_rgba(14,165,233,0.32)] ring-4 ring-[#f5f5f7] transition-all dark:ring-[#09090b]",
                 gravando
-                  ? "bg-rose-500 text-white"
-                  : "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                  ? "bg-rose-500 text-white shadow-[0_12px_30px_rgba(244,63,94,0.4)]"
+                  : "bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white hover:brightness-110"
               )}
             >
               {processando ? (
@@ -678,6 +678,42 @@ export function VoiceRecorderDock({
           </div>
         </div>
       </nav>
+      {/* Botão Flutuante de Voz no Desktop (canto inferior direito, estilo Apple Spotlight/Siri) */}
+      <div className="fixed bottom-6 right-6 z-30 hidden items-center gap-2.5 lg:flex">
+        <button
+          type="button"
+          onClick={() => setModoTextoRapido((v) => !v)}
+          className="inline-flex items-center gap-2 rounded-full border border-black/[0.08] bg-white/90 px-4 py-2.5 text-xs font-medium text-zinc-700 shadow-lg backdrop-blur-xl transition hover:bg-white dark:border-white/[0.1] dark:bg-[#141418]/90 dark:text-zinc-200 dark:hover:bg-[#1b1b22]"
+        >
+          <Keyboard className="h-3.5 w-3.5 text-sky-500" />
+          <span>Digitar comando</span>
+        </button>
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          onClick={() => {
+            if (gravando) finalizarGravacao();
+            else iniciarGravacao();
+          }}
+          disabled={processando}
+          className={cn(
+            "relative inline-flex items-center gap-2.5 rounded-full px-5 py-3.5 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(14,165,233,0.35)] transition hover:brightness-110",
+            gravando
+              ? "bg-rose-500 shadow-[0_14px_34px_rgba(244,63,94,0.45)]"
+              : "bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700"
+          )}
+        >
+          {processando ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : gravando ? (
+            <Square className="h-4 w-4 fill-current" />
+          ) : (
+            <Mic className="h-4 w-4" />
+          )}
+          <span>{gravando ? "Concluir gravação" : "Falar com GestorVoz"}</span>
+        </motion.button>
+      </div>
     </>
   );
 }
