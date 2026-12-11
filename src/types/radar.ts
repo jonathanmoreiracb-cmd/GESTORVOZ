@@ -5,6 +5,21 @@ export interface CotacaoItem {
   variacaoPct: number | null;
 }
 
+export interface DolarTempoReal {
+  valor: number;
+  valorFormatado: string;
+  variacaoPct: number;
+  maxima: string;
+  minima: string;
+  atualizadoHora: string;
+}
+
+export interface CotacoesTempoRealResponse {
+  dolar: DolarTempoReal | null;
+  cotacoes: CotacaoItem[];
+  atualizadoEm: string;
+}
+
 export interface NoticiaExecutiva {
   id: string;
   titulo: string;

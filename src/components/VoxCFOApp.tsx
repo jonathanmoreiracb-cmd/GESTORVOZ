@@ -26,7 +26,10 @@ import type {
   RespostaConsultaCaixa,
   RespostaProcessarVoz,
 } from "@/types/finance";
-import type { RadarExecutivoData } from "@/types/radar";
+import type {
+  CotacoesTempoRealResponse,
+  RadarExecutivoData,
+} from "@/types/radar";
 import { cn, getTodayISO } from "@/lib/format";
 import { compressImageForVision } from "@/lib/image-compress";
 import { isConsultaFinanceira } from "@/lib/voice-fallback";
@@ -71,6 +74,8 @@ export function VoxCFOApp() {
   const [guiaAberto, setGuiaAberto] = useState(false);
   const [radarAberto, setRadarAberto] = useState(false);
   const [radarDados, setRadarDados] = useState<RadarExecutivoData | null>(null);
+  const [cotacoesAoVivo, setCotacoesAoVivo] =
+    useState<CotacoesTempoRealResponse | null>(null);
   const [radarCarregando, setRadarCarregando] = useState(false);
   const [nomeEmpresaInput, setNomeEmpresaInput] = useState("");
   const [saldoInicialInput, setSaldoInicialInput] = useState("");
@@ -89,14 +94,29 @@ export function VoxCFOApp() {
     document.documentElement.classList.toggle("dark", prefersDark);
   }, []);
 
+  async function carregarCotacoesAoVivo() {
+    try {
+      const res = await fetch("/api/cotacoes", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as CotacoesTempoRealResponse;
+        setCotacoesAoVivo(data);
+      }
+    } catch {
+      // ignora em background
+    }
+  }
+
   async function carregarRadar() {
     setRadarCarregando(true);
     try {
-      const res = await fetch("/api/radar-executivo");
-      if (res.ok) {
-        const data = (await res.json()) as RadarExecutivoData;
-        setRadarDados(data);
-      }
+      await Promise.all([
+        carregarCotacoesAoVivo(),
+        fetch("/api/radar-executivo")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data: RadarExecutivoData | null) => {
+            if (data) setRadarDados(data);
+          }),
+      ]);
     } catch {
       // ignora silenciosamente em background
     } finally {
@@ -105,9 +125,31 @@ export function VoxCFOApp() {
   }
 
   useEffect(() => {
-    if (store.modoNuvem || modoDemoAtivo) {
-      carregarRadar();
-    }
+    if (!store.modoNuvem && !modoDemoAtivo) return;
+
+    carregarRadar();
+
+    // Atualiza o Dólar e cotações em tempo real a cada 30 segundos enquanto a tela está visível
+    const interval = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible"
+      ) {
+        carregarCotacoesAoVivo();
+      }
+    }, 30_000);
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        carregarCotacoesAoVivo();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [store.modoNuvem, modoDemoAtivo]);
 
   function toggleTheme() {
@@ -573,6 +615,7 @@ export function VoxCFOApp() {
                   transacoes={transacoesFiltradas}
                   demandas={demandasFiltradas}
                   radarDados={radarDados}
+                  cotacoesAoVivo={cotacoesAoVivo}
                   onDarBaixa={handleDarBaixa}
                   onPerguntaRapida={executarConsultaCaixa}
                   onAbrirManual={() => setManualAberto(true)}
@@ -719,6 +762,7 @@ export function VoxCFOApp() {
       <RadarExecutivoModal
         aberto={radarAberto}
         dados={radarDados}
+        cotacoesAoVivo={cotacoesAoVivo}
         carregando={radarCarregando}
         onFechar={() => setRadarAberto(false)}
         onAtualizar={carregarRadar}

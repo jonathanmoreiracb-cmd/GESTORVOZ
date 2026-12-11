@@ -5,9 +5,11 @@ import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowDownLeft,
+  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Check,
+  DollarSign,
   Mic,
   Newspaper,
   Sparkles,
@@ -15,7 +17,10 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Demanda, FiltroEscopo, Profile, Transacao } from "@/types/finance";
-import type { RadarExecutivoData } from "@/types/radar";
+import type {
+  CotacoesTempoRealResponse,
+  RadarExecutivoData,
+} from "@/types/radar";
 import {
   addDaysISO,
   cn,
@@ -34,6 +39,7 @@ interface DashboardViewProps {
   transacoes: Transacao[];
   demandas: Demanda[];
   radarDados: RadarExecutivoData | null;
+  cotacoesAoVivo: CotacoesTempoRealResponse | null;
   onDarBaixa: (id: string) => void;
   onPerguntaRapida: (pergunta: string) => void;
   onAbrirManual: () => void;
@@ -64,6 +70,7 @@ export function DashboardView({
   transacoes,
   demandas,
   radarDados,
+  cotacoesAoVivo,
   onDarBaixa,
   onPerguntaRapida,
   onAbrirManual,
@@ -260,6 +267,86 @@ export function DashboardView({
           </div>
         </div>
       </section>
+
+      {/* Destaque Dólar Comercial em Tempo Real */}
+      {cotacoesAoVivo?.dolar && (
+        <section
+          onClick={onAbrirRadar}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") onAbrirRadar();
+          }}
+          className="group cursor-pointer rounded-3xl border border-black/[0.07] bg-zinc-950 p-4 text-white shadow-[0_14px_34px_rgba(15,23,42,0.14)] transition active:scale-[0.99] dark:border-white/[0.1] dark:bg-[#141418]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-white/10 text-emerald-400">
+                <DollarSign className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold tracking-tight text-white">
+                    Dólar Comercial
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    Ao vivo · {cotacoesAoVivo.dolar.atualizadoHora}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-zinc-400">
+                  Mín {cotacoesAoVivo.dolar.minima} · Máx{" "}
+                  {cotacoesAoVivo.dolar.maxima}
+                </p>
+              </div>
+            </div>
+
+            <div className="text-right">
+              <p className="tabular-nums text-2xl font-semibold tracking-tight text-white">
+                {cotacoesAoVivo.dolar.valorFormatado}
+              </p>
+              <span
+                className={cn(
+                  "inline-flex items-center justify-end gap-0.5 tabular-nums text-[11px] font-semibold",
+                  cotacoesAoVivo.dolar.variacaoPct >= 0
+                    ? "text-emerald-400"
+                    : "text-rose-400"
+                )}
+              >
+                {cotacoesAoVivo.dolar.variacaoPct >= 0 ? (
+                  <ArrowUpRight className="h-3 w-3" />
+                ) : (
+                  <ArrowDownRight className="h-3 w-3" />
+                )}
+                {cotacoesAoVivo.dolar.variacaoPct >= 0 ? "+" : ""}
+                {cotacoesAoVivo.dolar.variacaoPct.toFixed(2).replace(".", ",")}%
+              </span>
+            </div>
+          </div>
+
+          {/* Outras cotações discretas na base */}
+          {cotacoesAoVivo.cotacoes.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px] text-zinc-400">
+              <div className="flex flex-wrap items-center gap-3">
+                {cotacoesAoVivo.cotacoes
+                  .filter((c) => c.simbolo !== "USD")
+                  .map((c) => (
+                    <span key={c.simbolo} className="inline-flex items-center gap-1">
+                      <span>{c.nome}</span>
+                      <strong className="tabular-nums text-zinc-100">
+                        {c.valor}
+                      </strong>
+                    </span>
+                  ))}
+              </div>
+              <span className="inline-flex items-center gap-1 font-medium text-zinc-300 group-hover:text-white">
+                Notícias
+                <ArrowRight className="h-3 w-3" />
+              </span>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Banner discreto de urgência (contas atrasadas ou vencendo hoje) */}
       {contasUrgentes.length > 0 && (
