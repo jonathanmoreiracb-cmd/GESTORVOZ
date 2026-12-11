@@ -113,6 +113,8 @@ export interface ItemChecklistCompra {
   id: string;
   descricao: string;
   quantidade?: string;
+  valor_unitario?: number | null;
+  valor_total?: number | null;
   conferido: boolean;
 }
 

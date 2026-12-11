@@ -72,6 +72,12 @@ const COR_BADGE: Record<CorNegocio, string> = {
   rose: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
 };
 
+function parseQtdNumerica(qtd?: string): number {
+  if (!qtd) return 1;
+  const n = parseFloat(qtd.replace(/[^\d.,]/g, "").replace(",", "."));
+  return !Number.isNaN(n) && n > 0 ? n : 1;
+}
+
 export function NegociosComprasView({
   negocios,
   compras,
@@ -587,46 +593,94 @@ export function NegociosComprasView({
                           />
                         </div>
                         <ul className="space-y-1.5">
-                          {compra.itens_checklist.map((item) => (
-                            <li key={item.id}>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onAlternarItemChecklist(compra.id, item.id)
-                                }
-                                className="touch-manipulation flex w-full items-start gap-2.5 rounded-xl px-1.5 py-1 text-left transition hover:bg-white/80 dark:hover:bg-zinc-800/70"
-                              >
-                                <span
-                                  className={cn(
-                                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition",
-                                    item.conferido
-                                      ? "border-emerald-500 bg-emerald-500 text-white"
-                                      : "border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
-                                  )}
+                          {compra.itens_checklist.map((item) => {
+                            const qtdNum = parseQtdNumerica(item.quantidade);
+                            const totalItem =
+                              typeof item.valor_total === "number"
+                                ? item.valor_total
+                                : typeof item.valor_unitario === "number"
+                                  ? item.valor_unitario * qtdNum
+                                  : null;
+                            const unitItem =
+                              typeof item.valor_unitario === "number"
+                                ? item.valor_unitario
+                                : totalItem !== null && qtdNum > 0
+                                  ? totalItem / qtdNum
+                                  : null;
+
+                            return (
+                              <li key={item.id}>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onAlternarItemChecklist(compra.id, item.id)
+                                  }
+                                  className="touch-manipulation flex w-full items-start justify-between gap-2.5 rounded-xl px-1.5 py-1.5 text-left transition hover:bg-white/80 dark:hover:bg-zinc-800/70"
                                 >
-                                  {item.conferido && (
-                                    <Check className="h-3 w-3" />
+                                  <span className="flex min-w-0 items-start gap-2.5">
+                                    <span
+                                      className={cn(
+                                        "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition",
+                                        item.conferido
+                                          ? "border-emerald-500 bg-emerald-500 text-white"
+                                          : "border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
+                                      )}
+                                    >
+                                      {item.conferido && (
+                                        <Check className="h-3 w-3" />
+                                      )}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "text-xs leading-snug",
+                                        item.conferido
+                                          ? "text-zinc-400 line-through"
+                                          : "font-medium text-zinc-800 dark:text-zinc-200"
+                                      )}
+                                    >
+                                      {item.quantidade && (
+                                        <strong className="mr-1 text-sky-600 dark:text-sky-400">
+                                          {item.quantidade}
+                                        </strong>
+                                      )}
+                                      {item.descricao}
+                                    </span>
+                                  </span>
+
+                                  {totalItem !== null && (
+                                    <span className="shrink-0 text-right tabular-nums">
+                                      <span
+                                        className={cn(
+                                          "block text-xs font-semibold",
+                                          item.conferido
+                                            ? "text-zinc-400 line-through"
+                                            : "text-zinc-900 dark:text-zinc-100"
+                                        )}
+                                      >
+                                        {formatBRL(totalItem)}
+                                      </span>
+                                      {unitItem !== null && (
+                                        <span className="block text-[10px] text-zinc-400">
+                                          {formatBRL(unitItem)}/un
+                                        </span>
+                                      )}
+                                    </span>
                                   )}
-                                </span>
-                                <span
-                                  className={cn(
-                                    "text-xs leading-snug",
-                                    item.conferido
-                                      ? "text-zinc-400 line-through"
-                                      : "font-medium text-zinc-800 dark:text-zinc-200"
-                                  )}
-                                >
-                                  {item.quantidade && (
-                                    <strong className="mr-1 text-sky-600 dark:text-sky-400">
-                                      {item.quantidade}
-                                    </strong>
-                                  )}
-                                  {item.descricao}
-                                </span>
-                              </button>
-                            </li>
-                          ))}
+                                </button>
+                              </li>
+                            );
+                          })}
                         </ul>
+
+                        {/* Total da Nota no rodapé do checklist */}
+                        <div className="mt-2.5 flex items-center justify-between border-t border-black/[0.06] pt-2 text-xs dark:border-white/[0.08]">
+                          <span className="font-semibold text-zinc-500 dark:text-zinc-400">
+                            Total da Nota
+                          </span>
+                          <span className="tabular-nums font-bold text-zinc-950 dark:text-white">
+                            {formatBRL(compra.valor)}
+                          </span>
+                        </div>
                       </div>
                     )}
 
@@ -1011,54 +1065,108 @@ export function NegociosComprasView({
                   </label>
 
                   {cmpChecklist.length > 0 ? (
-                    <div className="space-y-2 rounded-2xl border border-black/[0.06] bg-zinc-50 p-3 dark:border-white/[0.08] dark:bg-zinc-900">
-                      {cmpChecklist.map((item, idx) => (
-                        <div
-                          key={item.id}
-                          className="flex items-center gap-1.5"
-                        >
-                          <input
-                            type="text"
-                            value={item.quantidade || ""}
-                            onChange={(e) =>
-                              setCmpChecklist((prev) =>
-                                prev.map((it, i) =>
-                                  i === idx
-                                    ? { ...it, quantidade: e.target.value }
-                                    : it
-                                )
-                              )
+                    <div className="space-y-2.5 rounded-2xl border border-black/[0.06] bg-zinc-50 p-3 dark:border-white/[0.08] dark:bg-zinc-900">
+                      {cmpChecklist.map((item, idx) => {
+                        const qtdNum = parseQtdNumerica(item.quantidade);
+                        const subtotal =
+                          typeof item.valor_total === "number"
+                            ? item.valor_total
+                            : typeof item.valor_unitario === "number"
+                              ? item.valor_unitario * qtdNum
+                              : 0;
+
+                        const atualizarLinha = (
+                          patch: Partial<ItemChecklistCompra>
+                        ) => {
+                          setCmpChecklist((prev) => {
+                            const next = prev.map((it, i) => {
+                              if (i !== idx) return it;
+                              const merged = { ...it, ...patch };
+                              const q = parseQtdNumerica(merged.quantidade);
+                              if (
+                                patch.valor_unitario !== undefined ||
+                                patch.quantidade !== undefined
+                              ) {
+                                const u = merged.valor_unitario ?? 0;
+                                merged.valor_total =
+                                  u > 0 ? Math.round(q * u * 100) / 100 : null;
+                              }
+                              return merged;
+                            });
+                            const soma = next.reduce(
+                              (acc, it) => acc + (it.valor_total || 0),
+                              0
+                            );
+                            if (soma > 0) {
+                              setCmpValor(String(Math.round(soma * 100) / 100));
                             }
-                            placeholder="Qtd"
-                            className="w-14 rounded-xl border border-black/[0.06] bg-white px-2 py-1.5 text-xs font-semibold text-sky-700 focus:outline-none dark:border-white/[0.08] dark:bg-[#121215] dark:text-sky-300"
-                          />
-                          <input
-                            type="text"
-                            value={item.descricao}
-                            onChange={(e) =>
-                              setCmpChecklist((prev) =>
-                                prev.map((it, i) =>
-                                  i === idx
-                                    ? { ...it, descricao: e.target.value }
-                                    : it
-                                )
-                              )
-                            }
-                            className="flex-1 rounded-xl border border-black/[0.06] bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-100"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCmpChecklist((prev) =>
-                                prev.filter((_, i) => i !== idx)
-                              )
-                            }
-                            className="rounded-lg p-1 text-zinc-400 hover:text-rose-500"
+                            return next;
+                          });
+                        };
+
+                        return (
+                          <div
+                            key={item.id}
+                            className="space-y-1.5 rounded-xl border border-black/[0.05] bg-white p-2 dark:border-white/[0.06] dark:bg-[#121215]"
                           >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ))}
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={item.quantidade || ""}
+                                onChange={(e) =>
+                                  atualizarLinha({ quantidade: e.target.value })
+                                }
+                                placeholder="Qtd"
+                                className="w-14 rounded-lg border border-black/[0.06] bg-zinc-50 px-2 py-1 text-xs font-semibold text-sky-700 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-sky-300"
+                              />
+                              <input
+                                type="text"
+                                value={item.descricao}
+                                onChange={(e) =>
+                                  atualizarLinha({ descricao: e.target.value })
+                                }
+                                placeholder="Descrição da peça"
+                                className="flex-1 rounded-lg border border-black/[0.06] bg-zinc-50 px-2 py-1 text-xs text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCmpChecklist((prev) =>
+                                    prev.filter((_, i) => i !== idx)
+                                  )
+                                }
+                                className="rounded-lg p-1 text-zinc-400 hover:text-rose-500"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pl-0.5 text-[11px]">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-zinc-400">Unit. R$</span>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  value={item.valor_unitario ?? ""}
+                                  onChange={(e) =>
+                                    atualizarLinha({
+                                      valor_unitario:
+                                        parseFloat(e.target.value) || 0,
+                                    })
+                                  }
+                                  placeholder="0,00"
+                                  className="w-20 rounded-lg border border-black/[0.06] bg-zinc-50 px-2 py-1 tabular-nums text-xs font-medium text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100"
+                                />
+                              </div>
+
+                              <span className="tabular-nums font-semibold text-zinc-800 dark:text-zinc-200">
+                                Total: {formatBRL(subtotal)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
 
                       <div className="flex items-center gap-1.5 pt-1">
                         <input
@@ -1076,7 +1184,10 @@ export function NegociosComprasView({
                               ...prev,
                               {
                                 id: `chk-add-${Date.now()}`,
+                                quantidade: "1x",
                                 descricao: novoItemChecklist.trim(),
+                                valor_unitario: null,
+                                valor_total: null,
                                 conferido: false,
                               },
                             ]);
@@ -1086,6 +1197,22 @@ export function NegociosComprasView({
                         >
                           Add
                         </button>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-black/[0.06] pt-2 text-xs dark:border-white/[0.08]">
+                        <span className="font-semibold text-zinc-500">
+                          Total da Nota (soma dos itens)
+                        </span>
+                        <span className="tabular-nums font-bold text-zinc-950 dark:text-white">
+                          {formatBRL(
+                            cmpChecklist.reduce(
+                              (acc, it) => acc + (it.valor_total || 0),
+                              0
+                            ) ||
+                              parseFloat(cmpValor.replace(",", ".")) ||
+                              0
+                          )}
+                        </span>
                       </div>
                     </div>
                   ) : (

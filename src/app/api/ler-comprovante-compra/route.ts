@@ -34,12 +34,23 @@ const COMPROVANTE_SCHEMA = {
         properties: {
           quantidade: {
             type: Type.STRING,
-            description: "Quantidade (ex: '5x', '2 un', '10m').",
+            description: "Quantidade (ex: '5', '2x', '10m').",
           },
           descricao: {
             type: Type.STRING,
             description:
               "Nome claro e legível da peça ou material em português (expandindo abreviações manuscritas com base no contexto fornecido).",
+          },
+          valor_unitario: {
+            type: Type.NUMBER,
+            nullable: true,
+            description: "Valor unitário do item em BRL (ex: 350.00).",
+          },
+          valor_total: {
+            type: Type.NUMBER,
+            nullable: true,
+            description:
+              "Valor total desta linha (quantidade x valor_unitario) em BRL.",
           },
         },
         required: ["descricao"],
@@ -104,8 +115,9 @@ ${contexto ? `DICA DO CLIENTE SOBRE O QUE SE TRATA ESTA NOTA: "${contexto}". Use
 Regras:
 1. Extraia CADA item da nota separadamente no array "itens" para que o empresário possa dar check (✓) um por um quando a caixa chegar.
 2. Expanda abreviações manuscritas para nomes claros e fáceis de conferir.
-3. Se algum item estiver parcialmente ilegível, use o contexto do cliente para inferir a leitura mais provável e sinalize brevemente entre parênteses "(conferir)" se houver dúvida.
-4. Extraia o "fornecedor", o "valor_total" em número (BRL) e a "data_compra" (YYYY-MM-DD, use ${dataAtual} se não houver data visível).`;
+3. Para CADA item, extraia "quantidade", "valor_unitario" (em BRL) e "valor_total" da linha (em BRL). Se a nota só mostrar quantidade e total da linha, calcule valor_unitario = valor_total / quantidade. Se só mostrar quantidade e unitário, calcule valor_total = quantidade * valor_unitario.
+4. Se algum item estiver parcialmente ilegível, use o contexto do cliente para inferir a leitura mais provável e sinalize brevemente entre parênteses "(conferir)" se houver dúvida.
+5. Extraia o "fornecedor", o "valor_total" geral da nota em número (BRL) e a "data_compra" (YYYY-MM-DD, use ${dataAtual} se não houver data visível).`;
 
     for (const model of GEMINI_MODELS) {
       try {
@@ -165,17 +177,51 @@ Regras:
       fornecedor: string;
       valor_total: number;
       data_compra: string;
-      itens: { quantidade?: string; descricao: string }[];
+      itens: {
+        quantidade?: string;
+        descricao: string;
+        valor_unitario?: number | null;
+        valor_total?: number | null;
+      }[];
     };
 
     const checklist: ItemChecklistCompra[] = (parsed.itens || []).map(
-      (it, idx) => ({
-        id: `chk-${Date.now()}-${idx}`,
-        quantidade: it.quantidade?.trim() || undefined,
-        descricao: it.descricao.trim(),
-        conferido: false,
-      })
+      (it, idx) => {
+        const qtdNum =
+          parseFloat((it.quantidade || "1").replace(/[^\d.,]/g, "").replace(",", ".")) ||
+          1;
+        let unit =
+          typeof it.valor_unitario === "number" && it.valor_unitario > 0
+            ? it.valor_unitario
+            : null;
+        let total =
+          typeof it.valor_total === "number" && it.valor_total > 0
+            ? it.valor_total
+            : null;
+
+        if (unit !== null && total === null) {
+          total = Math.round(unit * qtdNum * 100) / 100;
+        } else if (total !== null && unit === null && qtdNum > 0) {
+          unit = Math.round((total / qtdNum) * 100) / 100;
+        }
+
+        return {
+          id: `chk-${Date.now()}-${idx}`,
+          quantidade: it.quantidade?.trim() || undefined,
+          descricao: it.descricao.trim(),
+          valor_unitario: unit,
+          valor_total: total,
+          conferido: false,
+        };
+      }
     );
+
+    const somaItens = checklist.reduce(
+      (acc, i) => acc + (typeof i.valor_total === "number" ? i.valor_total : 0),
+      0
+    );
+    const totalNota =
+      Number(parsed.valor_total) > 0 ? Number(parsed.valor_total) : somaItens;
 
     const resumoTexto = checklist
       .map((i) => (i.quantidade ? `${i.quantidade} ${i.descricao}` : i.descricao))
@@ -183,7 +229,7 @@ Regras:
 
     const payload: RespostaLerComprovanteCompra = {
       fornecedor: parsed.fornecedor || "Fornecedor",
-      valor_total: Number(parsed.valor_total) || 0,
+      valor_total: Math.round(totalNota * 100) / 100,
       data_compra:
         parsed.data_compra && /^\d{4}-\d{2}-\d{2}$/.test(parsed.data_compra)
           ? parsed.data_compra
