@@ -400,9 +400,11 @@ export function VoxCFOApp() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f5f5f7] dark:bg-[#09090b]">
         <div className="flex flex-col items-center gap-3">
-          <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">
-            <Mic className="h-5 w-5" />
-          </div>
+          <img
+            src="/apple-touch-icon.png"
+            alt="GestorVoz"
+            className="h-14 w-14 animate-pulse rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15"
+          />
           <span className="text-xs font-medium tracking-tight text-zinc-400">
             GestorVoz
           </span>
@@ -450,9 +452,11 @@ export function VoxCFOApp() {
       <header className="sticky top-0 z-20 border-b border-black/[0.05] bg-[#f5f5f7]/85 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[#09090b]/85">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-zinc-950 text-white shadow-xs dark:bg-white dark:text-zinc-950">
-              <Mic className="h-4 w-4" />
-            </div>
+            <img
+              src="/apple-touch-icon.png"
+              alt="GestorVoz"
+              className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">

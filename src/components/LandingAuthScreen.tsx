@@ -186,9 +186,11 @@ export function LandingAuthScreen({
       <header className="sticky top-0 z-20 border-b border-black/[0.05] bg-[#f5f5f7]/80 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[#09090b]/80">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">
-              <Mic className="h-4 w-4" />
-            </div>
+            <img
+              src="/apple-touch-icon.png"
+              alt="GestorVoz"
+              className="h-9 w-9 rounded-xl object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+            />
             <span className="text-sm font-semibold tracking-tight">
               GestorVoz
             </span>

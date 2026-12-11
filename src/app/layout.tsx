@@ -2,10 +2,43 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://gestorvoz.vercel.app"),
   title: "GestorVoz — Fale. O caixa obedece.",
   description:
     "Gestão financeira e operacional por voz criada para empresários que não têm tempo para planilhas.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+    shortcut: "/icon-512.png",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    title: "GestorVoz — Fale. O caixa obedece.",
+    description:
+      "Gestão financeira e operacional por voz criada para empresários que não têm tempo para planilhas.",
+    url: "https://gestorvoz.vercel.app",
+    siteName: "GestorVoz",
+    locale: "pt_BR",
+    type: "website",
+    images: [
+      {
+        url: "/icon-512.png",
+        width: 512,
+        height: 512,
+        alt: "GestorVoz",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "GestorVoz — Fale. O caixa obedece.",
+    description:
+      "Gestão financeira e operacional por voz criada para empresários.",
+    images: ["/icon-512.png"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
