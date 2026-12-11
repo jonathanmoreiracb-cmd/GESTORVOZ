@@ -614,7 +614,6 @@ export function VoxCFOApp() {
                   saldoInicialAtivo={saldoInicialAtivo}
                   transacoes={transacoesFiltradas}
                   demandas={demandasFiltradas}
-                  radarDados={radarDados}
                   cotacoesAoVivo={cotacoesAoVivo}
                   onDarBaixa={handleDarBaixa}
                   onPerguntaRapida={executarConsultaCaixa}
