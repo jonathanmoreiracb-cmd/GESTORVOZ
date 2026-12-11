@@ -109,6 +109,13 @@ export interface Negocio {
   created_at: string;
 }
 
+export interface ItemChecklistCompra {
+  id: string;
+  descricao: string;
+  quantidade?: string;
+  conferido: boolean;
+}
+
 export interface CompraPedido {
   id: string;
   user_id: string;
@@ -116,6 +123,7 @@ export interface CompraPedido {
   negocio_nome: string;
   fornecedor: string;
   itens: string;
+  itens_checklist?: ItemChecklistCompra[];
   valor: number;
   data_compra: string; // YYYY-MM-DD
   status_entrega: StatusEntrega;

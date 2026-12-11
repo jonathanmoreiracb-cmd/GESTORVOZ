@@ -12,6 +12,7 @@ import {
   Loader2,
   Package,
   Plus,
+  Sparkles,
   Store,
   Trash2,
   X,
@@ -19,10 +20,11 @@ import {
 import type {
   CompraPedido,
   CorNegocio,
+  ItemChecklistCompra,
   Negocio,
-  RespostaProcessarVoz,
   StatusEntrega,
 } from "@/types/finance";
+import type { RespostaLerComprovanteCompra } from "@/app/api/ler-comprovante-compra/route";
 import type { NovaCompraInput, NovoNegocioInput } from "@/hooks/useFinanceStore";
 import {
   cn,
@@ -43,8 +45,16 @@ interface NegociosComprasViewProps {
     status: StatusEntrega,
     observacao?: string
   ) => void;
+  onAlternarItemChecklist: (compraId: string, itemId: string) => void;
   onExcluirCompra: (id: string) => void;
 }
+
+const CONTEXTOS_RAPIDOS_IA = [
+  "Peças de iPhone (telas, baterias, flex, conectores)",
+  "Acessórios de celular (capas, películas, cabos, fontes)",
+  "Material de obra (elétrica, hidráulica, acabamento)",
+  "Ferramentas e insumos de bancada",
+];
 
 const COR_DOT: Record<CorNegocio, string> = {
   sky: "bg-sky-500",
@@ -69,6 +79,7 @@ export function NegociosComprasView({
   onExcluirNegocio,
   onAdicionarCompra,
   onConferirCompra,
+  onAlternarItemChecklist,
   onExcluirCompra,
 }: NegociosComprasViewProps) {
   const [negocioFiltro, setNegocioFiltro] = useState<string>("todos");
@@ -82,11 +93,18 @@ export function NegociosComprasView({
   const [negSegmento, setNegSegmento] = useState("");
   const [negCor, setNegCor] = useState<CorNegocio>("sky");
 
+  // Modal Foto + Contexto para a IA (ajuda a ler recibo escrito à mão)
+  const [modalFotoIA, setModalFotoIA] = useState(false);
+  const [contextoNotaIA, setContextoNotaIA] = useState("");
+  const [negocioFotoId, setNegocioFotoId] = useState<string>("");
+
   // Modal Nova Compra
   const [modalCompra, setModalCompra] = useState(false);
   const [cmpNegocioId, setCmpNegocioId] = useState<string>("");
   const [cmpFornecedor, setCmpFornecedor] = useState("");
   const [cmpItens, setCmpItens] = useState("");
+  const [cmpChecklist, setCmpChecklist] = useState<ItemChecklistCompra[]>([]);
+  const [novoItemChecklist, setNovoItemChecklist] = useState("");
   const [cmpValor, setCmpValor] = useState("");
   const [cmpData, setCmpData] = useState(getTodayISO());
   const [cmpArquivo, setCmpArquivo] = useState<File | null>(null);
@@ -139,17 +157,22 @@ export function NegociosComprasView({
   }, [comprasPorNegocio]);
 
   function abrirModalCompra(prefill?: {
+    negocioId?: string;
     fornecedor?: string;
     itens?: string;
+    checklist?: ItemChecklistCompra[];
     valor?: string;
     data?: string;
     file?: File | null;
   }) {
     const defaultNegId =
-      negocioFiltro !== "todos" ? negocioFiltro : negocios[0]?.id || "";
+      prefill?.negocioId ||
+      (negocioFiltro !== "todos" ? negocioFiltro : negocios[0]?.id || "");
     setCmpNegocioId(defaultNegId);
     setCmpFornecedor(prefill?.fornecedor || "");
     setCmpItens(prefill?.itens || "");
+    setCmpChecklist(prefill?.checklist || []);
+    setNovoItemChecklist("");
     setCmpValor(prefill?.valor || "");
     setCmpData(prefill?.data || getTodayISO());
     setCmpArquivo(prefill?.file || null);
@@ -162,6 +185,13 @@ export function NegociosComprasView({
     setModalCompra(true);
   }
 
+  function abrirModalFotoComContexto() {
+    const defaultNegId =
+      negocioFiltro !== "todos" ? negocioFiltro : negocios[0]?.id || "";
+    setNegocioFotoId(defaultNegId);
+    setModalFotoIA(true);
+  }
+
   async function handleFotoComprovanteIA(
     e: React.ChangeEvent<HTMLInputElement>
   ) {
@@ -172,31 +202,41 @@ export function NegociosComprasView({
     setLendoComprovanteIA(true);
     try {
       const comprimida = await compressImageForVision(file);
+      const negObj = negocios.find((n) => n.id === negocioFotoId);
       const formData = new FormData();
       formData.append("documento", comprimida, "comprovante.jpg");
       formData.append("dataAtual", getTodayISO());
-      formData.append("escopoAtual", "empresa");
+      if (contextoNotaIA.trim()) {
+        formData.append("contexto", contextoNotaIA.trim());
+      }
+      if (negObj?.nome) {
+        formData.append("negocioNome", negObj.nome);
+      }
 
-      const res = await fetch("/api/ler-documento", {
+      const res = await fetch("/api/ler-comprovante-compra", {
         method: "POST",
         body: formData,
       });
 
+      setModalFotoIA(false);
+
       if (res.ok) {
-        const data = (await res.json()) as RespostaProcessarVoz;
-        const item = data.itens?.[0];
+        const data = (await res.json()) as RespostaLerComprovanteCompra;
         abrirModalCompra({
-          fornecedor: item?.titulo || "",
-          itens: data.transcricao || "",
-          valor: item?.valor ? String(item.valor) : "",
-          data: item?.data_vencimento || getTodayISO(),
+          negocioId: negocioFotoId,
+          fornecedor: data.fornecedor || "",
+          itens: data.resumo_texto || "",
+          checklist: data.itens_checklist || [],
+          valor: data.valor_total ? String(data.valor_total) : "",
+          data: data.data_compra || getTodayISO(),
           file,
         });
       } else {
-        abrirModalCompra({ file });
+        abrirModalCompra({ negocioId: negocioFotoId, file });
       }
     } catch {
-      abrirModalCompra({ file });
+      setModalFotoIA(false);
+      abrirModalCompra({ negocioId: negocioFotoId, file });
     } finally {
       setLendoComprovanteIA(false);
     }
@@ -217,7 +257,15 @@ export function NegociosComprasView({
 
   async function handleSalvarCompra(e: React.FormEvent) {
     e.preventDefault();
-    if (!cmpFornecedor.trim() || !cmpItens.trim()) return;
+    const resumoFinal =
+      cmpChecklist.length > 0
+        ? cmpChecklist
+            .map((i) =>
+              i.quantidade ? `${i.quantidade} ${i.descricao}` : i.descricao
+            )
+            .join(" · ")
+        : cmpItens.trim();
+    if (!cmpFornecedor.trim() || !resumoFinal) return;
 
     setSalvandoCompra(true);
     try {
@@ -228,7 +276,8 @@ export function NegociosComprasView({
         negocio_id: negObj?.id ?? null,
         negocio_nome: negObj?.nome ?? "Geral",
         fornecedor: cmpFornecedor.trim(),
-        itens: cmpItens.trim(),
+        itens: resumoFinal,
+        itens_checklist: cmpChecklist.length > 0 ? cmpChecklist : undefined,
         valor: valNum,
         data_compra: cmpData,
         comprovanteFile: cmpArquivo,
@@ -269,7 +318,7 @@ export function NegociosComprasView({
           <button
             type="button"
             disabled={lendoComprovanteIA}
-            onClick={() => cameraIARef.current?.click()}
+            onClick={abrirModalFotoComContexto}
             className="touch-manipulation inline-flex items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-3.5 py-2 text-xs font-semibold text-sky-700 transition active:scale-95 hover:bg-sky-500/15 disabled:opacity-50 dark:text-sky-300"
           >
             {lendoComprovanteIA ? (
@@ -479,10 +528,13 @@ export function NegociosComprasView({
                       <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
                         {compra.fornecedor}
                       </h3>
-                      <p className="mt-0.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                        {compra.itens}
-                      </p>
-                      <p className="mt-1 text-[11px] text-zinc-400">
+                      {(!compra.itens_checklist ||
+                        compra.itens_checklist.length === 0) && (
+                        <p className="mt-0.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
+                          {compra.itens}
+                        </p>
+                      )}
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
                         Compra em {formatDateShortBR(compra.data_compra)}
                       </p>
                     </div>
@@ -505,6 +557,78 @@ export function NegociosComprasView({
                       )}
                     </div>
                   </div>
+
+                  {/* Checklist interativo dos itens da nota (dando check conforme chega!) */}
+                  {compra.itens_checklist &&
+                    compra.itens_checklist.length > 0 && (
+                      <div className="mt-3 rounded-2xl border border-black/[0.05] bg-zinc-50/80 p-3 dark:border-white/[0.06] dark:bg-zinc-900/60">
+                        <div className="mb-2 flex items-center justify-between text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
+                          <span>Conferência dos itens da nota</span>
+                          <span className="tabular-nums">
+                            {
+                              compra.itens_checklist.filter((i) => i.conferido)
+                                .length
+                            }
+                            /{compra.itens_checklist.length} conferido(s)
+                          </span>
+                        </div>
+                        <div className="mb-2.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all duration-300"
+                            style={{
+                              width: `${Math.round(
+                                (compra.itens_checklist.filter(
+                                  (i) => i.conferido
+                                ).length /
+                                  compra.itens_checklist.length) *
+                                  100
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                        <ul className="space-y-1.5">
+                          {compra.itens_checklist.map((item) => (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onAlternarItemChecklist(compra.id, item.id)
+                                }
+                                className="touch-manipulation flex w-full items-start gap-2.5 rounded-xl px-1.5 py-1 text-left transition hover:bg-white/80 dark:hover:bg-zinc-800/70"
+                              >
+                                <span
+                                  className={cn(
+                                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition",
+                                    item.conferido
+                                      ? "border-emerald-500 bg-emerald-500 text-white"
+                                      : "border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
+                                  )}
+                                >
+                                  {item.conferido && (
+                                    <Check className="h-3 w-3" />
+                                  )}
+                                </span>
+                                <span
+                                  className={cn(
+                                    "text-xs leading-snug",
+                                    item.conferido
+                                      ? "text-zinc-400 line-through"
+                                      : "font-medium text-zinc-800 dark:text-zinc-200"
+                                  )}
+                                >
+                                  {item.quantidade && (
+                                    <strong className="mr-1 text-sky-600 dark:text-sky-400">
+                                      {item.quantidade}
+                                    </strong>
+                                  )}
+                                  {item.descricao}
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
 
                   {compra.observacao_conferencia && (
                     <p
@@ -574,8 +698,18 @@ export function NegociosComprasView({
                           setDivergenciaId(
                             divergenciaId === compra.id ? null : compra.id
                           );
+                          const faltantes = (compra.itens_checklist || [])
+                            .filter((i) => !i.conferido)
+                            .map((i) =>
+                              i.quantidade
+                                ? `${i.quantidade} ${i.descricao}`
+                                : i.descricao
+                            );
                           setDivergenciaTexto(
-                            compra.observacao_conferencia || ""
+                            compra.observacao_conferencia ||
+                              (faltantes.length > 0
+                                ? `Faltou na entrega: ${faltantes.join(", ")}`
+                                : "")
                           );
                         }}
                         className="touch-manipulation inline-flex items-center justify-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/15 dark:text-rose-400"
@@ -599,6 +733,116 @@ export function NegociosComprasView({
           })}
         </div>
       )}
+
+      {/* Modal: Foto do Comprovante + Contexto para a IA (decifra letra à mão!) */}
+      <AnimatePresence>
+        {modalFotoIA && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !lendoComprovanteIA && setModalFotoIA(false)}
+              className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ y: 36, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 36, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="pb-safe relative z-10 w-full max-w-md rounded-t-[28px] border border-black/[0.08] bg-white p-5 shadow-2xl dark:border-white/[0.1] dark:bg-[#121215] sm:rounded-[28px]"
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-zinc-950 dark:text-white">
+                      Ler Recibo / Nota com IA
+                    </h3>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Dê uma dica rápida para a IA decifrar até letra à mão
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={lendoComprovanteIA}
+                  onClick={() => setModalFotoIA(false)}
+                  className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-500">
+                    Para qual negócio é esta compra?
+                  </label>
+                  <select
+                    value={negocioFotoId}
+                    onChange={(e) => setNegocioFotoId(e.target.value)}
+                    className="w-full rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 text-sm font-medium text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100"
+                  >
+                    {negocios.length === 0 && <option value="">Geral</option>}
+                    {negocios.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-500">
+                    O que tem nesta nota? (Direção para a IA)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={contextoNotaIA}
+                    onChange={(e) => setContextoNotaIA(e.target.value)}
+                    placeholder="Ex: Peças de iPhone 13 e 14 Pro, telas, baterias e cola para assistência..."
+                    className="w-full resize-none rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus:border-sky-500 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100 sm:text-sm"
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {CONTEXTOS_RAPIDOS_IA.map((dica) => (
+                      <button
+                        key={dica}
+                        type="button"
+                        onClick={() => setContextoNotaIA(dica)}
+                        className="rounded-full border border-black/[0.07] bg-zinc-50 px-2.5 py-1 text-[10px] font-medium text-zinc-600 transition hover:border-sky-500/40 hover:text-sky-700 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-300"
+                      >
+                        {dica.split("(")[0].trim()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={lendoComprovanteIA}
+                  onClick={() => cameraIARef.current?.click()}
+                  className="touch-manipulation inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(37,99,235,0.28)] transition active:scale-[0.98] disabled:opacity-60"
+                >
+                  {lendoComprovanteIA ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Lendo nota e montando checklist...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="h-4 w-4" />
+                      <span>Tirar Foto / Escolher Comprovante</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Modal: Cadastrar Novo Negócio / Loja / Obra */}
       <AnimatePresence>
@@ -763,16 +1007,97 @@ export function NegociosComprasView({
 
                 <div>
                   <label className="mb-1 block text-[11px] font-medium text-zinc-500">
-                    Peças / Materiais comprados
+                    Checklist de Peças / Materiais (para conferir na chegada)
                   </label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={cmpItens}
-                    onChange={(e) => setCmpItens(e.target.value)}
-                    placeholder="Ex: 5x Tela iPhone 14 Pro + 3x Bateria 13"
-                    className="w-full resize-none rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 text-base text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100 sm:text-sm"
-                  />
+
+                  {cmpChecklist.length > 0 ? (
+                    <div className="space-y-2 rounded-2xl border border-black/[0.06] bg-zinc-50 p-3 dark:border-white/[0.08] dark:bg-zinc-900">
+                      {cmpChecklist.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            value={item.quantidade || ""}
+                            onChange={(e) =>
+                              setCmpChecklist((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx
+                                    ? { ...it, quantidade: e.target.value }
+                                    : it
+                                )
+                              )
+                            }
+                            placeholder="Qtd"
+                            className="w-14 rounded-xl border border-black/[0.06] bg-white px-2 py-1.5 text-xs font-semibold text-sky-700 focus:outline-none dark:border-white/[0.08] dark:bg-[#121215] dark:text-sky-300"
+                          />
+                          <input
+                            type="text"
+                            value={item.descricao}
+                            onChange={(e) =>
+                              setCmpChecklist((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx
+                                    ? { ...it, descricao: e.target.value }
+                                    : it
+                                )
+                              )
+                            }
+                            className="flex-1 rounded-xl border border-black/[0.06] bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-[#121215] dark:text-zinc-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCmpChecklist((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="rounded-lg p-1 text-zinc-400 hover:text-rose-500"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={novoItemChecklist}
+                          onChange={(e) => setNovoItemChecklist(e.target.value)}
+                          placeholder="+ Adicionar outro item na lista..."
+                          className="flex-1 rounded-xl border border-dashed border-zinc-300 bg-transparent px-2.5 py-1.5 text-xs text-zinc-800 focus:outline-none dark:border-zinc-700 dark:text-zinc-200"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!novoItemChecklist.trim()) return;
+                            setCmpChecklist((prev) => [
+                              ...prev,
+                              {
+                                id: `chk-add-${Date.now()}`,
+                                descricao: novoItemChecklist.trim(),
+                                conferido: false,
+                              },
+                            ]);
+                            setNovoItemChecklist("");
+                          }}
+                          className="rounded-xl bg-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold text-white dark:bg-white dark:text-zinc-950"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <textarea
+                      rows={2}
+                      required
+                      value={cmpItens}
+                      onChange={(e) => setCmpItens(e.target.value)}
+                      placeholder="Separe os itens por linha ou '+' (ex: 5x Tela iPhone 14 Pro + 3x Bateria 13)"
+                      className="w-full resize-none rounded-2xl border border-black/[0.08] bg-zinc-50 px-3.5 py-2.5 text-base text-zinc-900 focus:outline-none dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100 sm:text-sm"
+                    />
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

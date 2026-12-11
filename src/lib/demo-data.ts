@@ -400,6 +400,26 @@ export function createInitialDemoCompras(): CompraPedido[] {
       negocio_nome: "Assistência Técnica",
       fornecedor: "Distribuidora Tech Parts SP",
       itens: "5x Tela iPhone 14 Pro OLED + 4x Bateria iPhone 13",
+      itens_checklist: [
+        {
+          id: "chk-demo-1",
+          quantidade: "5x",
+          descricao: "Tela iPhone 14 Pro OLED",
+          conferido: false,
+        },
+        {
+          id: "chk-demo-2",
+          quantidade: "4x",
+          descricao: "Bateria iPhone 13 Premium",
+          conferido: false,
+        },
+        {
+          id: "chk-demo-3",
+          quantidade: "2x",
+          descricao: "Cola T7000 + Flex de carga 14 Pro",
+          conferido: false,
+        },
+      ],
       valor: 2480,
       data_compra: d(0),
       status_entrega: "aguardando",

@@ -6,6 +6,7 @@ import type {
   CorNegocio,
   Demanda,
   EscopoVida,
+  ItemChecklistCompra,
   ItemExtraidoVoz,
   NaturezaCusto,
   Negocio,
@@ -79,6 +80,7 @@ export interface NovaCompraInput {
   negocio_nome: string;
   fornecedor: string;
   itens: string;
+  itens_checklist?: ItemChecklistCompra[];
   valor: number;
   data_compra: string;
   comprovanteFile?: File | null;
@@ -812,6 +814,19 @@ export function useFinanceStore() {
         }
       }
 
+      const checklistInicial: ItemChecklistCompra[] =
+        input.itens_checklist && input.itens_checklist.length > 0
+          ? input.itens_checklist
+          : input.itens
+              .split(/\n|;|·|\+/)
+              .map((s) => s.trim())
+              .filter((s) => s.length > 1)
+              .map((desc, idx) => ({
+                id: `chk-${Date.now()}-${idx}`,
+                descricao: desc,
+                conferido: false,
+              }));
+
       const novaCompra: CompraPedido = {
         id: crypto.randomUUID ? crypto.randomUUID() : `cmp-${Date.now()}`,
         user_id: profile.id,
@@ -819,6 +834,7 @@ export function useFinanceStore() {
         negocio_nome: input.negocio_nome || "Geral",
         fornecedor: input.fornecedor.trim(),
         itens: input.itens.trim(),
+        itens_checklist: checklistInicial,
         valor: Number(input.valor) || 0,
         data_compra: input.data_compra,
         status_entrega: "aguardando",
@@ -833,27 +849,48 @@ export function useFinanceStore() {
       if (modoNuvem) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const { data, error } = await supabase
+          const basePayload = {
+            user_id: profile.id,
+            negocio_id: input.negocio_id,
+            negocio_nome: novaCompra.negocio_nome,
+            fornecedor: novaCompra.fornecedor,
+            itens: novaCompra.itens,
+            valor: novaCompra.valor,
+            data_compra: novaCompra.data_compra,
+            status_entrega: "aguardando",
+            comprovante_url: comprovanteUrl,
+          };
+
+          let { data, error } = await supabase
             .from("compras_pedidos")
             .insert({
-              user_id: profile.id,
-              negocio_id: input.negocio_id,
-              negocio_nome: novaCompra.negocio_nome,
-              fornecedor: novaCompra.fornecedor,
-              itens: novaCompra.itens,
-              valor: novaCompra.valor,
-              data_compra: novaCompra.data_compra,
-              status_entrega: "aguardando",
-              comprovante_url: comprovanteUrl,
+              ...basePayload,
+              itens_checklist: checklistInicial,
             })
             .select()
             .single();
+
+          if (error) {
+            const retry = await supabase
+              .from("compras_pedidos")
+              .insert(basePayload)
+              .select()
+              .single();
+            data = retry.data;
+            error = retry.error;
+          }
 
           if (!error && data) {
             setCompras((prev) =>
               prev.map((c) =>
                 c.id === novaCompra.id
-                  ? { ...(data as CompraPedido), valor: Number(data.valor) || 0 }
+                  ? {
+                      ...(data as CompraPedido),
+                      valor: Number(data.valor) || 0,
+                      itens_checklist:
+                        (data as CompraPedido).itens_checklist ||
+                        checklistInicial,
+                    }
                   : c
               )
             );
@@ -931,6 +968,51 @@ export function useFinanceStore() {
     [modoNuvem]
   );
 
+  const alternarItemChecklistCompra = useCallback(
+    async (compraId: string, itemId: string) => {
+      let novoChecklist: ItemChecklistCompra[] = [];
+      let novoStatus: StatusEntrega = "aguardando";
+      let todosConferidos = false;
+
+      setCompras((prev) =>
+        prev.map((c) => {
+          if (c.id !== compraId) return c;
+          novoChecklist = (c.itens_checklist || []).map((item) =>
+            item.id === itemId ? { ...item, conferido: !item.conferido } : item
+          );
+          todosConferidos =
+            novoChecklist.length > 0 && novoChecklist.every((i) => i.conferido);
+          novoStatus = todosConferidos
+            ? "conferido"
+            : c.status_entrega === "divergencia"
+              ? "divergencia"
+              : "aguardando";
+          return {
+            ...c,
+            itens_checklist: novoChecklist,
+            status_entrega: novoStatus,
+            conferido_em: todosConferidos ? new Date().toISOString() : null,
+          };
+        })
+      );
+
+      if (modoNuvem) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          await supabase
+            .from("compras_pedidos")
+            .update({
+              itens_checklist: novoChecklist,
+              status_entrega: novoStatus,
+              conferido_em: todosConferidos ? new Date().toISOString() : null,
+            })
+            .eq("id", compraId);
+        }
+      }
+    },
+    [modoNuvem]
+  );
+
   const excluirCompra = useCallback(
     async (id: string) => {
       setCompras((prev) => prev.filter((c) => c.id !== id));
@@ -979,6 +1061,7 @@ export function useFinanceStore() {
     excluirNegocio,
     adicionarCompra,
     conferirCompra,
+    alternarItemChecklistCompra,
     excluirCompra,
     gerarRecorrentesProximoMes,
     salvarItensVoz,

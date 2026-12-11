@@ -939,6 +939,7 @@ export function VoxCFOApp() {
                           : "Pedido reaberto como aguardando."
                     );
                   }}
+                  onAlternarItemChecklist={store.alternarItemChecklistCompra}
                   onExcluirCompra={(id) => {
                     store.excluirCompra(id);
                     showToast("Compra removida.");
