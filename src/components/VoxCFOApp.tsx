@@ -894,6 +894,10 @@ export function VoxCFOApp() {
                 <ContasPagarView
                   transacoes={transacoesFiltradas}
                   onDarBaixa={handleDarBaixa}
+                  onExcluir={(id) => {
+                    store.excluirTransacao(id);
+                    showToast("Despesa removida.");
+                  }}
                   onAbrirManual={() => setManualAberto(true)}
                   onAbrirCamera={() => cameraInputRef.current?.click()}
                   onGerarRecorrentes={async () => {

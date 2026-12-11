@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Camera, Check, Plus, Repeat } from "lucide-react";
+import { Camera, Check, Plus, Repeat, Trash2 } from "lucide-react";
 import type { Transacao } from "@/types/finance";
 import {
   cn,
@@ -14,6 +14,7 @@ import {
 interface ContasPagarViewProps {
   transacoes: Transacao[];
   onDarBaixa: (id: string) => void;
+  onExcluir: (id: string) => void;
   onAbrirManual: () => void;
   onAbrirCamera: () => void;
   onGerarRecorrentes: () => void;
@@ -33,6 +34,7 @@ function classificarNatureza(tx: Transacao): "fixo" | "variavel" {
 export function ContasPagarView({
   transacoes,
   onDarBaixa,
+  onExcluir,
   onAbrirManual,
   onAbrirCamera,
   onGerarRecorrentes,
@@ -241,7 +243,7 @@ export function ContasPagarView({
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <p className="tabular-nums text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                       {formatBRL(conta.valor)}
                     </p>
@@ -255,6 +257,15 @@ export function ContasPagarView({
                         Pagar
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => onExcluir(conta.id)}
+                      title="Excluir despesa"
+                      aria-label={`Excluir ${conta.titulo}`}
+                      className="touch-manipulation flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </li>
               );
